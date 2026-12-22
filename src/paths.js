@@ -29,7 +29,7 @@ const stone=toon('#6f685d'),dark=toon('#4d4740'),post=box(.55,3.3,.55),beam=box(
 const veilM=c=>veils[c]||(veils[c]=new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(.9),transparent:true,opacity:.3,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
 function sign(k){if(signs[k])return signs[k];const R=REWARDS[k],c=document.createElement('canvas');c.width=256;c.height=300;const g=c.getContext('2d');
   g.fillStyle='#120d14e6';g.strokeStyle=R.color;g.lineWidth=7;g.beginPath();g.arc(128,112,92,0,TAU);g.fill();g.stroke();
-  g.save();g.translate(128-72,112-72);g.scale(6,6);g.lineWidth=1.6;g.lineCap=g.lineJoin='round';g.strokeStyle='#f6ecd8';g.fillStyle=R.color+'55';const p=new Path2D(ICON[R.icon]);g.fill(p);g.stroke(p);g.restore();
+  g.save();g.translate(128-72,112-72);g.scale(144/512,144/512);g.fillStyle='#f6ecd8';const p=new Path2D(ICON[R.icon]||ICON.common);g.fill(p);g.restore();
   g.font='700 42px Grenze, Georgia, serif';g.textAlign='center';g.lineWidth=8;g.strokeStyle='#120d14';g.strokeText(R.name,128,272);g.fillStyle='#f6ecd8';g.fillText(R.name,128,272);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return signs[k]=new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false})}
 function gateAt(x,z,k){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=yawTo({x,z},P.pos);

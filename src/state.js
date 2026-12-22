@@ -3,7 +3,7 @@ import {V,clamp,calm} from './core.js';
 export const G={mode:'title',round:0,t:0,slow:1,slowT:0,stop:0,trauma:0,kills:0,time:0,rerolls:2,clear:0,hurtFx:0,gap:0,hunt:0,tokens:1,boss:false,hero:'ren'};
 export const S={U:{}};                                   // owned upgrades: id -> stacks
 export const L={enemies:[],haz:[],souls:[],timers:[]};    // live objects
-export const P={pos:V(0,0,4),yaw:0,st:'idle',t:0,hp:100,max:100,sta:100,staD:0,flask:3,inv:0,buf:null,bufT:0,kn:V(),parry:0,perfect:false,dir:V(),act:null,did:0,combo:0,comboT:0,vx:0,vz:0,hits:new Set(),stats:{},points:0,staM:100,bu:{},buT:0,ail:{},found:null,using:false};
+export const P={pos:V(0,0,4),yaw:0,st:'idle',t:0,hp:100,max:100,sta:100,staD:0,flask:3,inv:0,buf:null,bufT:0,kn:V(),parry:0,perfect:false,dir:V(),act:null,did:0,combo:0,comboT:0,vx:0,vz:0,hits:new Set(),stats:{},points:0,staM:100,bu:{},buT:0,ail:{},res:{},found:null,using:false};
 export const keys={},mouse={x:0,y:0,down:false},aim=V();
 export const stat=k=>P.stats?.[k]??10;                      // vig end str dex int arc, 10 is average
 export const has=k=>S.U[k]||0;

@@ -5,6 +5,7 @@ import {G,P,gainAura} from './state.js';
 import {sfx,tone,noise} from './fx.js';
 import {TIER,TIER_C,rollTier,WEAPONS} from './weapons.js';
 import {gicon} from './gameicons.js';
+import {ach} from './achievements.js';
 
 const CELL=132,N=46,LAND=40,AURA=[20,45,100,260],SAY=['A fair find','Bronze!','GOLD!','LEGENDARY!'];
 let run=null;
@@ -17,8 +18,8 @@ const any=k=>{const l=WEAPONS.filter(w=>(w.floor||0)<=k);return l[Math.random()*
 const card=(k,w)=>`<div class="rc t${k}" style="--c:${TIER_C[k]}">${gicon(w.id)}<b>${TIER[k]}</b><small>${w.name}</small></div>`;
 
 export function roll(pick,done,luck=0){
-  const t=rollTier(luck),w=pick(t);
-  if(window.__manual){gainAura(AURA[t]);done(w);return} // tests and bots: no show, same result
+  const t=rollTier(luck+(P.mluck||0)),w=pick(t);
+  if(window.__manual){gainAura(AURA[t]);ach.note('chest',{tier:t});done(w);return} // tests and bots: no show, same result
   const el=$('roll'),r=$('reel');G.mode='roll';el.onpointerdown=hurry;
   r.innerHTML=strip(t).map((k,i)=>card(k,i===LAND?w:any(k))).join('');el.className='on';$('rsay').textContent='';$('rsay').style.color='';$('rname').textContent='';
   const W=r.parentElement.clientWidth,end=LAND*CELL-(W-CELL)/2+rnd(-38,38),dur=2.6+t*.35; // better finds spin a little longer
@@ -34,7 +35,7 @@ function spin(now){const s=run;if(!s)return;let k=Math.min(1,(now-s.t0)/1000/s.d
 
 function land(){const s=run,t=s.t,el=$('roll');$('reel').style.transform=`translateX(${-s.end}px)`;
   el.classList.add('hit','h'+t);$('rsay').textContent=SAY[t];$('rname').textContent=s.w.name;$('reel').children[LAND].classList.add('won');$('rsay').style.color=TIER_C[t];
-  const a=gainAura(AURA[t]);$('raura').textContent=`+${a} Aura`;
+  const a=gainAura(AURA[t]);ach.note('chest',{tier:t});$('raura').textContent=`+${a} Aura`;
   if(t===3){sfx.win();sfx.thunder();tone(1.4,523,1046,.25,'triangle');tone(1.4,659,1318,.2,'triangle',.12)}
   else if(t===2){sfx.unlock();sfx.chest();tone(.7,660,990,.22,'triangle')}
   else if(t===1){sfx.chest();tone(.4,440,660,.18,'triangle')}

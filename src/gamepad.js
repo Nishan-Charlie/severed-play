@@ -3,8 +3,8 @@ import {$,V,clamp,dist,yawTo,angd} from './core.js';
 import {G,P,L,aim,mouse} from './state.js';
 import {los} from './world.js';
 export const NAMES=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','Up','Down','Left','Right'];
-export const ACTIONS={light:'Light attack',heavy:'Heavy attack',special:'Special',throw:'Throw',roll:'Roll',parry:'Parry',drink:'Drink a flask',swap:'Swap weapon',talk:'Talk',pause:'Pause'};
-const DEFAULT={light:5,heavy:7,special:3,throw:6,roll:1,parry:4,drink:2,swap:12,talk:8,pause:9},KEYS={light:'Left click',heavy:'Right click',special:'E',throw:'Q',roll:'Space',parry:'F',drink:'R',swap:'X',talk:'T',pause:'Esc'};
+export const ACTIONS={light:'Light attack',heavy:'Heavy attack',special:'Special',throw:'Throw',roll:'Roll',parry:'Parry',drink:'Drink a flask',swap:'Swap weapon',talk:'Talk',build:'Your build',pause:'Pause'};
+const DEFAULT={light:5,heavy:7,special:3,throw:6,roll:1,parry:4,drink:2,swap:12,talk:8,build:13,pause:9},KEYS={light:'Left click',heavy:'Right click',special:'E',throw:'Q',roll:'Space',parry:'F',drink:'R',swap:'X',talk:'T',build:'Tab',pause:'Esc'};
 export const pad={on:false,active:false,blocked:false,mx:0,mz:0,name:'',cfg:{bind:{...DEFAULT},dead:.18,assist:true,rumble:true}};
 try{const c=JSON.parse(localStorage.getItem('severed.pad'));if(c)pad.cfg={...pad.cfg,...c,bind:{...DEFAULT,...c.bind}}}catch{}
 const save=()=>{try{localStorage.setItem('severed.pad',JSON.stringify(pad.cfg))}catch{}};
@@ -26,7 +26,7 @@ export function poll(dt){let g=null;try{g=[...navigator.getGamepads()].filter(Bo
   if(down.some((d,i)=>d&&!prev[i])||Math.hypot(lx,ly)>.3||Math.hypot(rx,ry)>.3)device(true);
   if(listen){const i=down.findIndex((d,i)=>d&&!prev[i]);if(i>=0){const o=Object.keys(B).find(k=>B[k]===i);if(o&&o!==listen)B[o]=B[listen];B[listen]=i;listen=null;save();drawSetup();H.redraw?.()}prev=down;return}
   if(!pad.active){prev=down;return}
-  if(G.mode==='play'){pad.mx=lx;pad.mz=ly;const tk=hit(0)&&H.near?.();for(const a in B)if(hit(B[a])&&!(tk&&B[a]===0))a==='pause'?H.pause():H.act(a);if(hit(0)&&(tk||!Object.values(B).includes(0)))H.act(tk?'talk':'roll');mouse.down=down[B.light]&&hold>.22;hold=down[B.light]?hold+dt:0;
+  if(G.mode==='play'){pad.mx=lx;pad.mz=ly;const tk=hit(0)&&H.near?.();for(const a in B)if(hit(B[a])&&!(tk&&B[a]===0))a==='pause'?H.pause():a==='build'?H.build?.():H.act(a);if(hit(0)&&(tk||!Object.values(B).includes(0)))H.act(tk?'talk':'roll');mouse.down=down[B.light]&&hold>.22;hold=down[B.light]?hold+dt:0;
     let yaw;if(Math.hypot(rx,ry)>.25)yaw=Math.atan2(rx,ry);else if(Math.hypot(lx,ly)>.2)yaw=Math.atan2(lx,ly);else yaw=P.yaw;
     let d=6.5;if(pad.cfg.assist){let best=null,bs=1e9;const free=Math.hypot(rx,ry)<=.25;for(const e of L.enemies){if(e.dead||e.st==='spawn')continue;const l=dist(e.pos,P.pos);if(l>(free?8:15))continue;const o=Math.abs(angd(yaw,yawTo(P.pos,e.pos)));if(o>(free?1.5:.3)||!los(P.pos,e.pos))continue;const s=l+o*(free?3:14);if(s<bs){bs=s;best=e}}if(best){yaw=yawTo(P.pos,best.pos);d=Math.max(3,dist(best.pos,P.pos))}}
     aim.set(P.pos.x+Math.sin(yaw)*d,.8,P.pos.z+Math.cos(yaw)*d)}

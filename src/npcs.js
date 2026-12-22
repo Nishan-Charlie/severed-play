@@ -14,16 +14,17 @@ import {roll} from './gamble.js';
 import {makeWeapon} from './weapons.js';
 import {weaponDrop} from './loot.js';
 import * as PR from './progress.js';
+import {ach} from './achievements.js';
 import * as M from './models.js';
 let PT={};import('./portraits.js').then(m=>PT=m,()=>{});
 G.buff={};G.bl=[];
-const mul=(k,v,t)=>{G.buff[k]=(G.buff[k]||1)*v;G.bl.push(t)},can=n=>(P.aura||0)>=n,pay=n=>{P.aura-=n};
+const mul=(k,v,t)=>{G.buff[k]=(G.buff[k]||1)*v;G.bl.push(t);G.keep=P.mfav||0},can=n=>(P.aura||0)>=n,pay=n=>{P.aura-=n};
 const pop=(t,c='#8ff0dc',s=24)=>num(P.pos.x,2.9,P.pos.z,t,c,s),give=n=>{const a=gainAura(n);pop(`+${a} Aura`);return a};
 const rec=id=>PR.save.npc?.[id]||{n:0,used:[]},mem=(id,f)=>PR.note(s=>{s.npc=s.npc||{};f(s.npc[id]||(s.npc[id]={n:0,used:[]}))});
 function chest(){closeTalk();roll(t=>makeWeapon(G.round,0,P.found?.id,t),w=>weaponDrop(P.pos.x,P.pos.z,w))}
 const fmt=s=>s.replace(/\{(\w+)\}/g,(_,k)=>({runs:PR.save.runs,n:rec(cur?.id).n,fol:rec('brayden').fol??1204,hero:P.hero?.name||'you',kills:PR.save.kills}[k]??''));
 const DONE={warden:"I've said what I'm allowed to say. Go on.",merchant:"Already helped you. Sale was final. It still is.",gary:"I already helped you. That was all of me. I'm just Gary now.",vendy:'MACHINE EMPTY. YOU ALREADY GOT YOUR ITEM. PLEASE STOP LOOKING AT ME.',goose:"You already did your segment! The pod's wrapped. Honk.",brayden:'We already did the sponsor thing! My brand has boundaries now.'},fav=id=>G.fav?.[id+':'+G.round],key=()=>pad.active?'<kbd class="xA">A</kbd>':'<kbd>T</kbd>';
-const PRICE={merchant:()=>60+G.round*6,vendy:()=>45+G.round*4};
+const PRICE={merchant:()=>Math.round((60+G.round*6)*(P.mdeal||1)),vendy:()=>Math.round((45+G.round*4)*(P.mdeal||1))};
 const HOT=[['"Aura is just attention with better PR."','aura',1.3,'Hot take: 30% more Aura from kills'],['"Swords are just long forks."','dmg',1.15,'Hot take: 15% more damage'],['"Running is just walking with confidence."','move',1.12,'Hot take: 12% faster']];
 const LORE=["The sanctuary sits beneath the Dead Internet. Don't ask what's on top. It's mostly ads and ghosts.","The Altar's messages aren't inscriptions. Read them like a changelog and weep gently.","Every kingdom out there was built by people who wanted to be watched. Look how that went.","You are not the first to wake here. You may be the first to be this loud about it.","The Merchant remembers things she shouldn't. Be kind to her. Remembering is the loneliest bug.","Someone is writing all this down. I can feel it. Hello, whoever you are. Your pacing is questionable.","The Beast does not exist. I checked. The Beast checked too. We had a moment."];
 export const NPCS={
@@ -97,14 +98,14 @@ export function spawn(id,force){if(cur)dismiss();id=id||pickOne(Object.keys(NPCS
   let q;for(let i=0;i<8;i++){q=spotNear(P.pos,3.1,4.6,a,.7);if(!paths.some(p=>dist(p,q)<4.5))break}
   G.npcWave=G.round;G.npcLast=id;cur={id,h,x:q.x,z:q.z,t:0,near:false};h.visible=true;h.position.set(q.x,0,q.z);h.rotation.y=yawTo(q,P.pos);ringFx(q.x,q.z,1.6,hex(id),.5);puff(18,q.x,.5,q.z,hex(id),{spd:2,up:3,size:.8});num(q.x,3,q.z,NPCS[id].name,PT.NPC_COLOR?.[id]||'#d8a640',22)}
 // called once the gates are out: about 45% of the time, never two waves in a row, never after a boss
-export function visit(){if(G.boss||cur||P.st==='dead'||G.npcWave===G.round-1||Math.random()>.45)return;spawn()}
+export function visit(){if(G.boss||cur||P.st==='dead'||G.npcWave===G.round-1||Math.random()>.45+(P.mvisit||0))return;spawn()}
 export function onWave(){if(G.npcRun!==PR.save.runs){G.npcRun=PR.save.runs;G.buff={};G.bl=[];G.fav={};G.quest=null;G.npcWave=-9;G.npcLast=null}dismiss(true);const q=G.quest;if(q&&!q.on){q.on=1;q.k0=G.kills;q.rolled=0}}
 G.onWave=onWave;
 // the end of a wave: favours run out and Gary's quest is settled
 export function waveEnd(){const q=G.quest;if(q?.on){const ok=G.kills-q.k0>=q.need&&!q.rolled;G.quest=null;if(ok){const a=gainAura(q.rew);pop(`Quest done: +${a} Aura`,'#8ff0dc',26);toast('Quest complete',"Gary's eternal respect is yours");sfx.pick()}else toast('Quest failed','Gary is disappointed. A very small amount.');mem('gary',s=>{s.note=ok?'won':'lost'})}
-  if(G.bl.length){pop('Favours wore off','#e8d5a8',20)}G.buff={};G.bl=[]}
+  if(G.bl.length&&G.keep>0){G.keep--;pop('Favours linger','#e8d5a8',20);return}if(G.bl.length){pop('Favours wore off','#e8d5a8',20)}G.buff={};G.bl=[]}
 export function stepNpc(dt){const q=G.quest;if(q?.on&&q.rolled&&!q.said){q.said=1;pop('Quest failed: you rolled','#ff9a8a',22)}
-  const k=(q?`<p${q.on?'':' class="dim"'}>${q.on?`Gary's quest: ${q.rolled?'failed, you rolled':Math.min(q.need,G.kills-q.k0)+'/'+q.need+' kills, no rolling'}`:"Gary's quest: starts next wave"}</p>`:'')+G.bl.map(t=>`<p>${t}</p>`).join('');if(k!==hudK){hudK=k;$('nbuf').innerHTML=k}
+  const k=(q?`<p${q.on?'':' class="dim"'}>${q.on?`Gary's quest: ${q.rolled?'failed, you rolled':Math.min(q.need,G.kills-q.k0)+'/'+q.need+' kills, no rolling'}`:"Gary's quest: starts next wave"}</p>`:'');if(k!==hudK){hudK=k;$('nbuf').innerHTML=k}
   if(!cur){NPCM.classList.remove('on');return}
   const c=cur,h=c.h;c.t+=dt;h.position.y=Math.sin(c.t*2)*.03;const a=yawTo(c,P.pos),d=Math.atan2(Math.sin(a-h.rotation.y),Math.cos(a-h.rotation.y));h.rotation.y+=d*Math.min(1,dt*4);
   c.near=P.st!=='dead'&&dist(c,P.pos)<2.2;if(c.near&&!c.met){c.met=1}
@@ -116,7 +117,7 @@ export function talk(){if(!cur||!cur.near||G.mode!=='play'||G.busy||P.st==='dead
   const col=PT.NPC_COLOR?.[id]||'#d8a640';$('talk').style.setProperty('--c',col);$('talk').style.setProperty('--g',col+'99');$('tport').innerHTML=PT.PORTRAIT?.[id]||'';$('tname').firstChild.textContent=N.name;$('tname').lastChild.textContent=N.title;
   let used=r.used||[],i;if(!r.n)L.push(...N.first);else{if(r.note&&N[r.note])L.push(N[r.note]);const pool=N.again.map((_,k)=>k).filter(k=>!used.includes(k));if(!pool.length)used=[];i=pickOne(pool.length?pool:N.again.map((_,k)=>k));L.push(N.again[i]);if(N.mem?.[v])L.push(N.mem[v])}
   const evs=N.events.filter(e=>!e.when||e.when(r)),ev=pickOne(evs.length>1?evs.filter(e=>e.id!==r.last):evs)||N.events[0];
-  mem(id,s=>{s.n=v;s.last=ev.id;s.used=i===undefined?[]:[...used,i];s.note=0});
+  mem(id,s=>{s.n=v;s.last=ev.id;s.used=i===undefined?[]:[...used,i];s.note=0});ach.note('talk',id);
   T={id,N,iv:0,opts:null,typed:1,fin(){},then:null};screen('talk');if(fav(id))say([DONE[id]]);else say(L,()=>offer(ev,c));return true}
 const out=(r,ev,c)=>{if(!(r&&r.say))if(cur)(G.fav||(G.fav={}))[cur.id+':'+G.round]=1;if(r==null)return;typeof r==='string'?say([r]):say([r.say],()=>offer(ev,c))};
 function offer(ev,c){const N=T.N,o=ev.opts(c).map(x=>({...x,f:()=>{if(fav(T.id))return;out(x.f(),ev,c)}}));if(!ev.noLeave)o.push({t:N.leave,f:()=>say([pickOne(N.bye)])});line(ev.q(c),o)}
