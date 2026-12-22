@@ -1,0 +1,20 @@
+# Credits and licences
+
+| Asset | Author | Licence | Used for |
+|---|---|---|---|
+| KayKit Dungeon Remastered 1.0 | Kay Lousberg, kaylousberg.com | CC0 1.0 | Barrels, crates, kegs, chests, banners, tables, weapons |
+| KayKit Halloween Bits 1.0 | Kay Lousberg, kaylousberg.com | CC0 1.0 | Trees, graves, pumpkins, fences, lantern posts, shrines |
+| Kenney Nature Kit 2.1 | Kenney, kenney.nl | CC0 1.0 | Mushrooms, stumps, log stacks, bushes, wildflowers, obelisks, signs, statues |
+| KayKit Forest Nature Pack 1.0 (free) | Kay Lousberg, kaylousberg.com | CC0 1.0 (License.txt in the pack) | Seventeen tree models (oaks, umbrella and block-crowned trees, pines, bare and crooked trees), eight bushes (round, lumpy, spiky, berry, bloom, flat), four fern and grass clumps and seven rocks, grey-scaled at bake time so each area paints them in its own colours (`tools/bake_props.py`). Source: https://kaylousberg.itch.io/kaykit-forest |
+| Kenney Graveyard Kit 5.0 | Kenney, kenney.nl | CC0 1.0 | Ghost, Keeper, Skeleton, Vampire, Zombie character models, altars, coffins, braziers |
+| Town Theme RPG, Battle Theme A, Mysterious Ambience | cynicmusic (OpenGameArt) | CC0 1.0 | Calm, exploration, and combat music (`assets/music/`) |
+| Boss Battle Theme | CleytonRX (OpenGameArt) | CC0 1.0 | Boss music (`assets/music/boss.mp3`) |
+| Wind Ambience (`wind1`) | OpenGameArt | CC0 1.0 | Ambient wind (`assets/sounds/wind.mp3`) |
+| Sound effects, npm `@fastmotion/sfx` 0.7.0 | SFX Kit by Wyzowl | CC0 1.0 (sounds) | Files in `assets/sounds` |
+| Three.js | three.js authors | MIT | Graphics |
+| Rapier | Dimforge | Apache 2.0 | Physics |
+| Grenze (bundled in assets/fonts, from github.com/google/fonts) | The Grenze Project Authors, Omnibus-Type | SIL Open Font License 1.1 (assets/fonts/OFL.txt) | The one typeface for all text and numbers |
+| Aura icon (`assets/ui/aura.png`) | The project owner | Supplied by the owner for this game |
+| Weapon icons | Lorc, Delapouite and contributors, game-icons.net | CC BY 3.0 | Icons |
+
+CC0 asks for no credit; it is given with thanks. Characters, enemies, terrain, interface, music and writing were made for this project.

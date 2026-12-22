@@ -1,0 +1,32 @@
+// Timed chests: they fall somewhere on the map, stay for a while, and must be broken open
+import {THREE,scene,V,rnd,pickOne,dist,inked,mesh,toon} from './core.js';
+import {puff,sparks,ringFx,sfx,cutFx} from './fx.js';
+import {G,P,L,S,has,stat,shake,hitstop,gainAura} from './state.js';
+import {spotNear,props,world,G_S,G_D,grp,baked,paint,shatter,steps} from './world.js';
+import RAPIER from 'rapier';
+import {num,banner} from './ui.js';
+import {heal} from './combat.js';
+import {makeWeapon} from './weapons.js';
+import {roll} from './gamble.js';
+import {all,take} from './upgrades.js';
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(.55,.75,16,18,1,true),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:2,uniforms:{t:{value:0},a:{value:1}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 u;uniform float t,a;void main(){float s=.5+.5*sin(u.x*38.+t*2.);gl_FragColor=vec4(1.,.86,.45,(1.-u.y)*(1.-u.y)*(.32+.22*step(.6,s))*a);}'}));beam.position.y=-60;beam.material.uniforms.a.value=0;scene.add(beam); // drawn once, unseen, at start-up so its shader is ready before the first chest falls; clearLoot hides it for each run
+// a finished wave waits a little while there is still something to collect
+export const holding=()=>!!chest||drops.length>0; // the wave waits for the chest and everything it dropped: nothing is lost to a timer
+export let chest=null;const drops=[];const HITS=2;
+export function clearLoot(){if(chest){const c=chest;chest=null;const i=props.indexOf(c);if(i>=0)props.splice(i,1);world.removeRigidBody(c.body);c.m.removeFromParent()}beam.visible=false;while(drops.length)drops.pop().m.removeFromParent()}
+export function dropChest(time=45){if(chest)return;const q=spotNear(P.pos,10,20),m=new THREE.Group();const b=inked(baked('chest'),paint,0,0,0,m);m.scale.setScalar(1.25);m.position.set(q.x,0,q.z);scene.add(m);const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(q.x,.46,q.z));world.createCollider(RAPIER.ColliderDesc.cylinder(.5,.65).setCollisionGroups(grp(G_S,15)),body);
+  chest={loot:1,x:q.x,z:q.z,r:.75,m,body,hits:HITS,t:time,max:time,cd:0,strike};props.push(chest);beam.position.set(q.x,8,q.z);beam.visible=true;ringFx(q.x,q.z,4,0xffdf8a,.7);sfx.pick();banner('A chest has fallen','Break it open before the light goes out',2.2)}
+function strike(){const c=chest;if(!c||c.cd>0)return;c.cd=.13;c.hits--;sfx.break();shake(.1);c.m.rotation.z=rnd(-.12,.12);sparks(8,c.x,.8,c.z,0xffd76a,{spd:8});num(c.x,1.9,c.z,c.hits>0?c.hits:'Open','#ffe08a',c.hits>0?20:28);if(c.hits<=0)open()}
+function open(){const{x,z}=chest;const c=chest;chest=null;props.splice(props.indexOf(c),1);world.removeRigidBody(c.body);c.m.removeFromParent();beam.visible=false;shatter(x,.3,z,'#c98a3a',10,.4,null,4,.6);puff(30,x,.8,z,0xffd76a,{spd:3,up:6,size:.7});hitstop(.06);shake(.35);sfx.chest();roll(t=>makeWeapon(G.round,0,P.found?.id,t),w=>weaponDrop(x,z,w))}
+/* what comes out */
+export function spill(x,z,luck=0,sure){const r=Math.random();if(sure||r<.5)return weaponDrop(x,z,makeWeapon(G.round,luck,P.found?.id));
+  if(r<.72){const u=pickOne(all.filter(u=>(!u.hero||u.hero===G.hero)&&u.kind!=='cursed'&&has(u.id)<u.max));return item(x,z,0x9fe0ff,()=>{take(u);sfx.pick();num(P.pos.x,2.9,P.pos.z,u.name,'#bfeaff',28)})}
+  if(r<.88)return item(x,z,0x8ff0dc,()=>{gainAura(30);sfx.pick();num(P.pos.x,2.9,P.pos.z,'+30 Aura','#8ff0dc',26)});
+  item(x,z,0x8fe07a,()=>{if(!has('hunger'))P.flask++;heal(35,1);sfx.heal();num(P.pos.x,2.9,P.pos.z,'+1 flask','#a8f08a',26)})}
+const gem=new THREE.OctahedronGeometry(.3);
+function item(x,z,color,f){const m=new THREE.Mesh(gem,new THREE.MeshBasicMaterial({color:new THREE.Color(color).multiplyScalar(1.15)}));m.position.set(x,1,z);scene.add(m);drops.push({m,f,t:0,color})}
+let modelOf=null;export const onWeapon={ask:null,mesh:null};
+export function weaponDrop(x,z,w){const m=onWeapon.mesh(w);m.position.set(x,1.1,z);m.rotation.set(-1.2,0,0);scene.add(m);drops.push({m,f:()=>onWeapon.ask(w),t:0,color:w.color,wait:1})}
+export function stepLoot(dt){if(chest){const c=chest;if(G.clear>0){c.t=Math.max(c.t,9);if(G.clear>10){open();return}}else c.t-=dt; // once the wave is over it stays put, then opens itself so its prize comes to you
+  c.cd-=dt;c.m.rotation.z*=Math.exp(-10*dt);beam.material.uniforms.t.value=G.t;const last=c.t<8;beam.material.uniforms.a.value=last?.4+.6*Math.abs(Math.sin(c.t*4)):1;if(Math.random()<dt*10)puff(1,c.x+rnd(-.7,.7),rnd(1.5),c.z+rnd(-.7,.7),0xffe08a,{up:2,size:.3,life:.8,spd:.2});if(c.t<=0){puff(30,c.x,.7,c.z,0xcfc2a4,{spd:3,up:3,size:1,power:.5});num(c.x,2,c.z,'Gone','#e8d5a8',24);const i=props.indexOf(c);if(i>=0)props.splice(i,1);world.removeRigidBody(c.body);c.m.removeFromParent();chest=null;beam.visible=false}}
+  for(const d of[...drops]){d.t+=dt;d.m.position.y=1.05+Math.sin(d.t*3)*.13;d.m.rotation.y+=dt*1.8;if(Math.random()<dt*8)puff(1,d.m.position.x+rnd(-.4,.4),.4,d.m.position.z+rnd(-.4,.4),d.color,{up:2,size:.3,life:.6,spd:.2});const dd=dist(d.m.position,P.pos);if(d.t>.5&&(dd<6||G.clear>1)){const k=Math.min(1,dt*(G.clear>1.5?16:9)/(dd||1));d.m.position.x+=(P.pos.x-d.m.position.x)*k;d.m.position.z+=(P.pos.z-d.m.position.z)*k}if(d.t>.4&&dd<1.8&&P.st!=='dead'){drops.splice(drops.indexOf(d),1);d.m.removeFromParent();d.f()}}}

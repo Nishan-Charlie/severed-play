@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Severed</title>
+<meta name="claude:search" content="Severed is a 3D action roguelike for keyboard and mouse with an inked, storybook look. Pick one of five heroes (katana, great sword, mage, archer, gunslinger), explore ruined meadows, split enemy camps using walls, and survive endless waves with a boss every fifth. Choose one of three upgrades after each wave. Similar in spirit to classic top-down adventure games, souls-like boss fights and survivor roguelites.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preload" href="assets/fonts/Grenze.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<svg width="0" height="0" aria-hidden="true"><defs>
+  <filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter>
+  <symbol id="leaf" viewBox="0 0 24 24"><path d="M12 1l2.3 4.9 3.7-1.7-.7 5.1 5 .1-3.6 3.5 2.6 2.4-5.4 1.3.3 2.7-3.5-1 .2 4.7h-1.8l.2-4.7-3.5 1 .3-2.7-5.4-1.3 2.6-2.4L1.700 9.400l5-.1L6 4.200l3.700 1.700z"/></symbol>
+</defs></svg>
+
+<div id="hud">
+  <div id="hurt"></div><div id="doom"></div><div id="roll"><div class="rwin"><div id="reel"></div><i class="needle"></i></div><h2 id="rsay"></h2><p id="rname"></p><p id="raura"></p></div>
+<div id="died" aria-live="assertive"><svg viewBox="0 0 120 140" aria-hidden="true"><defs><radialGradient id="bone" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#efe4cc"/><stop offset=".65" stop-color="#bfae8e"/><stop offset="1" stop-color="#6e604c"/></radialGradient></defs><path fill="url(#bone)" stroke="#1a0e10" stroke-width="3" d="M60 6C30 6 10 28 10 56c0 17 7 28 16 35v14c0 5 4 8 9 8h4v-10h7v12h9v-12h10v12h9v-12h7v10h4c5 0 9-3 9-8V91c9-7 16-18 16-35C110 28 90 6 60 6z"/><path fill="#140a0c" d="M26 60c0-10 8-15 17-14 9 1 12 8 11 16-1 9-8 14-17 13-7-1-11-7-11-15zM94 60c0-10-8-15-17-14-9 1-12 8-11 16 1 9 8 14 17 13 7-1 11-7 11-15zM60 76l-7 14h14z"/><path fill="none" stroke="#5a4a3a" stroke-width="2" d="M70 12l-6 14 7 9-4 10M30 32l8 6"/><circle cx="40" cy="61" r="3" fill="#c3172b"/><circle cx="80" cy="61" r="3" fill="#c3172b"/></svg><h1>You are dead</h1></div><div id="nums"></div>
+  <svg id="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15"/><circle id="ringv" cx="20" cy="20" r="15" pathLength="100"/></svg>
+  <div id="vit"><div id="hpwrap"><span id="hpico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.3-9.4C1.4 8 3.6 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.8 1.3-1.7 2.9-2.8 4.9-2.8 3.5 0 5.7 3.5 4.4 7.1C19.5 16.4 12 21 12 21z"/></svg></span><div id="hpbar"><i id="hpl"></i><i id="hpf"></i><i id="hpt"></i><b id="hpn"></b></div></div><div id="aura"><div class="amed"><svg class="aring" viewBox="0 0 44 44" aria-hidden="true"><circle class="bg" cx="22" cy="22" r="19"/><circle id="aringv" cx="22" cy="22" r="19" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><span id="aico"></span></div><div class="atx"><span id="auran"></span><small id="anext"></small></div><em id="amult"></em></div><div id="flasks"></div><div id="ail"></div></div><p id="dps"></p><p id="wep"></p><div id="ptr"><svg viewBox="0 0 24 24"><path d="M3 10a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v10H3zM3 12h18M10 12v4h4v-4"/></svg><b id="ptrt"></b></div>
+  <div id="clock"><b id="clockt"></b><span id="clocks"></span></div>
+  <div id="boss"><h3></h3><div class="bbar"><i id="bl"></i><i id="bh"></i><b id="bn"></b></div></div>
+  <div id="map"><canvas id="mini" width="184" height="184"></canvas><p id="wave"></p><p id="left"></p></div>
+  <div id="slots"></div><div id="pips"></div>
+  <div id="npcm"></div><div id="nbuf"></div>
+  <div id="ban"><h2></h2><p></p></div><div id="foe" aria-live="polite"></div>
+</div>
+
+<section id="title" class="screen on">
+  <svg id="logo" viewBox="0 0 620 190" role="img" aria-label="Severed"><defs><clipPath id="up"><path d="M0 0H620V68L0 128Z"/></clipPath><clipPath id="dn"><path d="M0 128L620 68V190H0Z"/></clipPath></defs>
+    <g clip-path="url(#up)" transform="translate(7 -3)"><text x="4" y="140">Severed</text></g><g clip-path="url(#dn)" transform="translate(-3 3)"><text x="4" y="140">Severed</text></g><path class="cut" d="M-10 130C160 122 420 92 628 62 430 100 170 130-10 134Z"/></svg>
+  <nav><button id="start" disabled>Loading</button><button id="cont" hidden>Continue</button><button id="catbtn">Enemy catalog</button><button id="how">How to play</button><button id="padbtn">Controller</button><button id="setbtn">Sound &amp; Graphics</button></nav>
+  <p id="best"></p><p id="touch">You will need a keyboard and mouse, or a controller, to play.</p>
+</section>
+
+<section id="help" class="screen"><div class="paper"><h2>How to play</h2>
+  <ul class="keys" id="keylist"></ul>
+  <p>Enemies hunt you in parties, each from a different side. Each foe has a health bar and a yellow breath bar. When the breath runs out it must rest for a moment, so strike then. Use walls to break their line of sight and split them up. Chests fall in a pillar of light: break them open before it fades to find weapons and more. Shots and shockwaves cannot pass through stone.</p>
+  <button class="seal" id="helpok">Back</button></div></section>
+
+<section id="padset" class="screen"><div class="paper"><h2>Controller</h2><p id="padstate"></p>
+  <p class="sticks"><kbd>Left stick</kbd> Move <kbd>Right stick</kbd> Aim</p><div id="binds"></div>
+  <label for="dead">Stick dead zone <input id="dead" type="range" min="0.05" max="0.4" step="0.01"></label>
+  <div class="row"><button class="plain dark" id="assist"></button><button class="plain dark" id="rumble"></button><button class="plain dark" id="padreset">Reset buttons</button></div>
+  <button class="seal" id="padok">Back</button></div></section>
+
+<section id="settings" class="screen"><div class="paper"><h2>Sound &amp; Graphics</h2><label for="vs">Effects <input id="vs" type="range" min="0" max="1" step="0.05"></label><label for="vm">Music <input id="vm" type="range" min="0" max="1" step="0.05"></label><div class="row"><button class="plain dark" id="gfxq"></button></div><button class="seal" id="setok">Back</button></div></section>
+<section id="catalog" class="screen"><div class="paper catpaper"><div class="cathead"><div><h2>Enemy catalog</h2><p id="catcount"></p></div><button class="seal" id="catok">Back</button></div><div id="catgrid"></div></div></section>
+
+<section id="select" class="screen">
+  <div class="paper" id="bio"><p id="hlevel"></p><h2 id="hname"></h2><p id="htitle"></p><p id="hstory"></p><ul id="habil"></ul><div class="row" id="gorow"><button class="seal" id="go">Set out</button><button class="plain dark" id="diff"></button></div><p id="difft"></p><div id="lock" hidden><p>Locked. <b id="locktext"></b></p><div class="lbar"><i id="lockbar"></i></div><small id="locknum"></small></div></div>
+  <div id="roster"></div>
+</section>
+
+<section id="pick" class="screen"><div class="lv"><h2>Rest a moment</h2><p id="points"></p><div id="stats"></div></div><h3 class="kp">Choose a keepsake to go on</h3><div id="cards"></div><button id="reroll" class="plain">Shuffle</button></section>
+<section id="found" class="screen"><div class="paper"><p id="fkind"></p><h2 id="fname"></h2><ul id="fmoves"></ul><ul id="finfo"></ul><div class="row"><button class="seal" id="take">Take it</button><button class="plain dark" id="leave">Leave it for 1 stat point</button></div></div></section>
+<section id="end" class="screen"><div class="paper"><small class="omen">The hunt is over</small><h2 id="endh">You were severed</h2><p id="stat"></p><p id="own"></p><div class="row"><button class="seal" id="again">Try again</button><button class="plain dark" id="swap">Change hero</button></div></div></section>
+<section id="pause" class="screen"><div class="paper"><h2>Paused</h2><p id="plist"></p><div class="row"><button class="seal" id="resume">Resume</button><button class="plain dark" id="quit">Leave the run</button></div></div></section>
+<section id="talk" class="screen"><div id="tglow"></div><div id="tport" aria-hidden="true"></div><div id="tbox"><div id="tname"><b></b><small></small></div><p id="ttext" aria-live="polite"></p><div id="tch" hidden></div><button id="tnext">Continue</button></div></section>
+<div id="toast" role="status"></div>
+<div id="fade"></div>
+
+<script type="importmap">{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+"rapier":"https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"}}</script>
+<script>
+addEventListener('error',()=>{const b=document.getElementById('start');if(b.disabled)b.textContent='Could not load the game'},true);
+addEventListener('unhandledrejection',()=>{const b=document.getElementById('start');if(b.disabled)b.textContent='Could not start the game'});
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
