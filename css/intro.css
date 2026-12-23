@@ -1,0 +1,326 @@
+/* Opening cutscene (src/story/intro.js). Five CSS/SVG panels, a typewriter, falling dead pixels. Dark, inky, gold and teal. */
+#intro {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: #0b0810;
+  color: #fff6df;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.45s;
+  font-family: var(--text, Georgia, serif);
+  cursor: pointer;
+}
+#intro.on {
+  opacity: 1;
+}
+#intro.out {
+  opacity: 0;
+  pointer-events: none;
+}
+#intro .ip {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.7s;
+}
+#intro .ip.on {
+  opacity: 1;
+}
+#intro .ip svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#intro .ip.on svg {
+  animation: ibreath 9s ease-in-out infinite alternate;
+}
+@keyframes ibreath {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.07) translateY(-6px);
+  }
+}
+#intro .ip.hit svg {
+  animation: iglitch 0.38s steps(2, end) 1;
+}
+@keyframes iglitch {
+  0% {
+    transform: translate(-14px, 0) skewX(4deg);
+    filter: hue-rotate(40deg) saturate(2);
+  }
+  30% {
+    transform: translate(10px, 3px);
+    clip-path: inset(30% 0 40% 0);
+  }
+  60% {
+    transform: translate(-5px, -2px);
+    clip-path: inset(0);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+#intro .d1 {
+  animation: idrift 38s linear infinite alternate;
+}
+#intro .d2 {
+  animation: idrift 24s linear infinite alternate-reverse;
+}
+#intro .d3 {
+  animation: idrift 14s ease-in-out infinite alternate;
+}
+@keyframes idrift {
+  from {
+    transform: translateX(-26px);
+  }
+  to {
+    transform: translateX(26px);
+  }
+}
+#intro .bob {
+  animation: ibob 3.6s ease-in-out infinite alternate;
+}
+@keyframes ibob {
+  from {
+    transform: translateY(-8px);
+  }
+  to {
+    transform: translateY(8px);
+  }
+}
+#intro .swing {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: iswing 2.8s ease-in-out infinite alternate;
+}
+@keyframes iswing {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+#intro .pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ipulse 3.2s ease-in-out infinite;
+}
+@keyframes ipulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+#intro .blink {
+  animation: iblink 4.5s steps(1, end) infinite;
+}
+@keyframes iblink {
+  0%,
+  92%,
+  100% {
+    opacity: 1;
+  }
+  94%,
+  97% {
+    opacity: 0;
+  }
+}
+#intro .ad {
+  animation: iad 5s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes iad {
+  from {
+    transform: translateY(-6px) rotate(-1.5deg);
+  }
+  to {
+    transform: translateY(10px) rotate(1.5deg);
+  }
+}
+#intro .flat {
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 1400;
+  animation: idraw 5s linear 0.5s forwards;
+}
+@keyframes idraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+#intro .rise {
+  animation: irise 6s ease-out both;
+}
+@keyframes irise {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+#intro .px {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+#intro .px i {
+  position: absolute;
+  top: -12px;
+  background: var(--c, #d8a640);
+  opacity: 0.7;
+  animation: ifall var(--t, 9s) linear var(--d, 0s) infinite;
+}
+@keyframes ifall {
+  from {
+    transform: translate(0, -10px) rotate(0);
+  }
+  to {
+    transform: translate(var(--x, 20px), 112vh) rotate(180deg);
+  }
+}
+#intro .scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, #0000 0 2px, #0000002e 2px 4px);
+  mix-blend-mode: multiply;
+}
+#intro .scan::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9%;
+  top: -12%;
+  background: linear-gradient(#0000, #6fd6c41c, #0000);
+  animation: iscan 6.5s linear infinite;
+}
+@keyframes iscan {
+  to {
+    top: 110%;
+  }
+}
+#intro .vig {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, #0000 40%, #05030aef 100%);
+}
+#intro .cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 70px clamp(20px, 9vw, 170px) clamp(34px, 7vh, 72px);
+  background: linear-gradient(#0000, #07050bdd 55%, #07050bf5);
+  pointer-events: none;
+}
+#intro .who {
+  display: inline-block;
+  font: 400 15px/1 var(--show, Georgia, serif);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #d8a640;
+  margin-bottom: 12px;
+  padding-left: 2px;
+}
+#intro .who::before {
+  content: '';
+  display: inline-block;
+  width: 34px;
+  height: 2px;
+  background: #d8a640;
+  vertical-align: middle;
+  margin-right: 12px;
+}
+#intro .txt {
+  font: 400 clamp(24px, 3.1vw, 44px)/1.25 var(--show, Georgia, serif);
+  text-shadow:
+    0 2px 0 #07050b,
+    0 0 18px #07050b;
+  min-height: 3.8em;
+  max-width: 26em;
+}
+#intro .txt b {
+  font-weight: 400;
+  color: #8ff0dc;
+}
+#intro .txt.typing::after {
+  content: '';
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-left: 4px;
+  vertical-align: -0.12em;
+  background: #d8a640;
+  animation: icur 0.6s steps(1) infinite;
+}
+@keyframes icur {
+  50% {
+    opacity: 0;
+  }
+}
+#intro .dots {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+}
+#intro .dots i {
+  width: 30px;
+  height: 4px;
+  background: #fff6df26;
+  transition: background 0.4s;
+}
+#intro .dots i.on {
+  background: #d8a640;
+}
+#intro .dots i.done {
+  background: #2d5a62;
+}
+#intro .hint {
+  position: absolute;
+  right: clamp(18px, 3vw, 44px);
+  top: 18px;
+  font: 400 17px/1 var(--show, Georgia, serif);
+  letter-spacing: 0.08em;
+  color: #fff6df;
+  opacity: 0;
+  transition: opacity 1.2s;
+  padding: 8px 14px;
+  border: 1px solid #fff6df40;
+  background: #07050b88;
+}
+#intro .hint.on {
+  opacity: 0.8;
+}
+#intro .hint kbd {
+  font: inherit;
+  color: #d8a640;
+}
+@media (prefers-reduced-motion: reduce) {
+  #intro .ip svg {
+    animation: none !important;
+  }
+  #intro .px {
+    display: none;
+  }
+}

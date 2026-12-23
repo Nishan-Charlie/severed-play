@@ -8,6 +8,13 @@
 <link rel="preload" href="assets/fonts/Grenze.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/meta.css">
+<link rel="stylesheet" href="css/intro.css">
+<link rel="stylesheet" href="css/cards.css">
+<link rel="stylesheet" href="css/glyphs.css">
+<link rel="stylesheet" href="css/tutorial.css">
+<link rel="stylesheet" href="css/quests.css">
+<link rel="stylesheet" href="css/hub.css">
+<link rel="stylesheet" href="css/village.css">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -32,7 +39,7 @@
 <section id="title" class="screen on">
   <svg id="logo" viewBox="0 0 620 190" role="img" aria-label="Severed"><defs><clipPath id="up"><path d="M0 0H620V68L0 128Z"/></clipPath><clipPath id="dn"><path d="M0 128L620 68V190H0Z"/></clipPath></defs>
     <g clip-path="url(#up)" transform="translate(7 -3)"><text x="4" y="140">Severed</text></g><g clip-path="url(#dn)" transform="translate(-3 3)"><text x="4" y="140">Severed</text></g><path class="cut" d="M-10 130C160 122 420 92 628 62 430 100 170 130-10 134Z"/></svg>
-  <nav><button id="start" disabled>Loading</button><button id="cont" hidden>Continue</button><button id="catbtn">Enemy catalog</button><button id="how">How to play</button><button id="padbtn">Controller</button><button id="setbtn">Sound &amp; Graphics</button></nav>
+  <nav><button id="start" disabled>Loading</button><button id="cont" hidden>Continue</button><button id="catbtn">Enemy catalog</button><button id="how">How to play</button><button id="padbtn">Controller</button><button id="setbtn">Sound &amp; Graphics</button><button id="introbtn">Watch intro</button></nav>
   <p id="best"></p><p id="touch">You will need a keyboard and mouse, or a controller, to play.</p>
 </section>
 
@@ -42,7 +49,7 @@
   <button class="seal" id="helpok">Back</button></div></section>
 
 <section id="padset" class="screen"><div class="paper"><h2>Controller</h2><p id="padstate"></p>
-  <p class="sticks"><kbd>Left stick</kbd> Move <kbd>Right stick</kbd> Aim</p><div id="binds"></div>
+  <p class="sticks"><kbd class="gl xbox"><img src="assets/ui/prompts/xbox_left_stick.png" alt="Left stick"></kbd> Move <kbd class="gl xbox"><img src="assets/ui/prompts/xbox_right_stick.png" alt="Right stick"></kbd> Aim</p><div id="binds"></div>
   <label for="dead">Stick dead zone <input id="dead" type="range" min="0.05" max="0.4" step="0.01"></label>
   <div class="row"><button class="plain dark" id="assist"></button><button class="plain dark" id="rumble"></button><button class="plain dark" id="padreset">Reset buttons</button></div>
   <button class="seal" id="padok">Back</button></div></section>
@@ -56,11 +63,15 @@
 </section>
 
 <section id="pick" class="screen"><div class="lv"><h2>Rest a moment</h2><p id="points"></p><div id="stats"></div></div><h3 class="kp">Choose a keepsake to go on</h3><div id="cards"></div><button id="reroll" class="plain">Shuffle</button></section>
-<section id="found" class="screen"><div class="paper"><p id="fkind"></p><h2 id="fname"></h2><ul id="fmoves"></ul><ul id="finfo"></ul><div class="row"><button class="seal" id="take">Take it</button><button class="plain dark" id="leave">Leave it for 1 stat point</button></div></div></section>
-<section id="end" class="screen"><div class="paper"><small class="omen">The hunt is over</small><h2 id="endh">You were severed</h2><p id="stat"></p><p id="own"></p><div class="row"><button class="seal" id="again">Try again</button><button class="plain dark" id="swap">Change hero</button></div></div></section>
-<section id="pause" class="screen"><div class="paper"><h2>Paused</h2><p id="plist"></p><div class="row"><button class="seal" id="resume">Resume</button><button class="plain dark" id="bld">Your build</button><button class="plain dark" id="quit">Leave the run</button></div></div></section>
-<section id="build" class="screen"><div class="paper bpaper"><div class="bhead"><div><h2>Your build</h2><p id="bsub"></p></div><button class="seal" id="bback">Back</button></div><div id="bbody"></div></div></section>
+<section id="found" class="screen"><div id="fbox"><small class="omen">A weapon lies here</small><h2 id="fhead"></h2><div id="fcards"><div class="fcol" id="fheld"><div class="lab">In hand</div><div class="cs"></div><button id="take" class="act">Replace held</button></div><div class="fcol" id="fnew"><div class="lab">Found</div><div class="cs"></div><button id="leave" class="act plain">Leave it</button></div><div class="fcol" id="fpack"><div class="lab">Carried</div><div class="cs"></div><button id="take2" class="act">Replace carried</button></div></div><p id="fnote"></p></div></section>
+<section id="end" class="screen"><div id="dsum"><header class="rv"><small class="omen">The hunt is over</small><h2 id="dquip"></h2><p id="dline"></p><p id="dwho"><b id="dname"></b> <i id="dtitle"></i></p><p id="dfell"></p></header><div id="dbody"><div id="dleft"><div id="dtop" class="rv"><div id="dlv"><small>Level reached</small><b id="dlvn"></b><i id="dsub"></i></div><div id="dweps"></div></div><div id="dkeeps" class="rv"><h3>Keepsakes and charms</h3><div id="dgrid"></div><p id="dtip"></p></div></div><aside id="rcpt" class="rcpt rv"></aside></div><p id="stat" hidden></p><p id="own" hidden></p><div class="row rv"><button class="seal" id="again">Try again</button><button class="plain dark" id="eHub">Return to the hub</button><button class="plain dark" id="eAltar">Visit the Altar</button><button class="plain dark" id="eAch">Achievements</button><button class="plain dark" id="swap">Change hero</button></div></div></section>
+<section id="pause" class="screen"><div class="paper"><h2>Paused</h2><p id="plist"></p><div class="row"><button class="seal" id="resume">Resume</button><button class="plain dark" id="bld">Your build</button><button class="plain dark" id="qbtn">Commissions</button><button class="plain dark" id="tutrep">Replay tutorial</button><button class="plain dark" id="quit">Leave the run</button></div></div></section>
+<section id="build" class="screen"><div class="paper bpaper"><div class="bhead"><div><h2>Your build</h2><p id="bsub"></p></div><div class="brow"><button class="plain dark" id="bq">Commissions</button><button class="seal" id="bback">Back</button></div></div><div id="bbody"></div></div></section>
+<section id="quests" class="screen"><div class="paper bpaper"><div class="bhead"><div><h2>Commissions</h2><p id="qsub"></p></div><div class="brow"><button class="plain dark" id="qtab0">Commissions</button><button class="plain dark" id="qtab1">Archive</button><button class="seal" id="qback">Back</button></div></div><div id="qbody"></div></div></section>
 <section id="talk" class="screen"><div id="tglow"></div><div id="tport" aria-hidden="true"></div><div id="tbox"><div id="tname"><b></b><small></small></div><p id="ttext" aria-live="polite"></p><div id="tch" hidden></div><button id="tnext">Continue</button></div></section>
+<section id="hubui" class="screen"><div class="paper bpaper" id="hubpaper"><div class="bhead"><div><h2 id="hh"></h2><p id="hsub"></p></div><div class="brow"><div id="htabs"></div><button class="seal" id="hback">Back</button></div></div><div id="hbody"></div></div></section>
+<div id="hubhud" aria-live="polite"><div class="hw"><b id="hubwho"></b><small>The Last Connection</small></div><div class="hbank"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#leaf"/></svg><b id="hubaura">0</b><small>Aura</small></span><span class="rcp"><b id="hubrc">0</b><small>Receipts</small></span></div></div>
+<div id="hublabels" aria-hidden="true"></div><div id="hubprompt"></div><div id="hubtitle" aria-hidden="true"><small>beneath the dead Internet</small><h1>The Last Connection</h1></div>
 <div id="toast" role="status"></div>
 <div id="fade"></div>
 

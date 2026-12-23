@@ -1,0 +1,102 @@
+/* Gates, villages and finds: the gate prompt, the pointer to a lit gate, villager bubbles, material counts. */
+#iprompt {
+  position: absolute;
+  left: 50%;
+  bottom: 19%;
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 10px;
+  background: #17121cdd;
+  border: 2px solid #d8a640aa;
+  padding: 8px 18px;
+  border-radius: 24px;
+  color: var(--cream);
+  font: 700 19px var(--text);
+  text-shadow: 0 1px 3px var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+}
+#iprompt.on {
+  display: flex;
+}
+#iprompt i {
+  font-style: normal;
+  opacity: 0.75;
+  font-weight: 600;
+}
+#iprompt kbd.gl img {
+  height: 32px;
+  width: 32px;
+}
+#iprompt::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: calc(var(--p, 0) * 100%);
+  background: #8ff0dc;
+}
+#gpip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  color: var(--c, #fff);
+  filter: drop-shadow(0 2px 3px #000);
+}
+#gpip.on {
+  display: flex;
+}
+#gpip i {
+  width: 0;
+  height: 0;
+  border: 13px solid transparent;
+  border-bottom: 26px solid var(--c, #fff);
+  border-top: 0;
+  animation: gp 1s ease-in-out infinite;
+}
+#gpip b {
+  font: 700 14px var(--text);
+  color: #fff6df;
+  margin-top: 3px;
+}
+@keyframes gp {
+  50% {
+    opacity: 0.45;
+  }
+}
+.vbub {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  max-width: 230px;
+  background: #fff6df;
+  color: #2b2233;
+  border: 3px solid var(--c, #e8d5a8);
+  padding: 6px 12px;
+  border-radius: 14px;
+  font: 700 17px var(--text);
+  pointer-events: none;
+}
+.vbub.on {
+  display: block;
+}
+.mat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 10px;
+  font-weight: 700;
+}
+.mat svg.mi {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}

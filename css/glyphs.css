@@ -1,0 +1,82 @@
+/* input prompt glyphs (assets/ui/prompts, Xelu CC0): a transparent kbd that holds one or more icons, sized to the text around it */
+kbd.gl {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 3px !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  vertical-align: middle;
+  line-height: 0;
+  color: inherit;
+}
+kbd.gl[hidden] {
+  display: none;
+}
+kbd.gl img {
+  height: 2.4em;
+  width: 2.4em;
+  min-height: 34px;
+  min-width: 34px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 1px 1px #0008);
+  pointer-events: none;
+  user-select: none;
+}
+kbd.gl.kbm img {
+  height: 2.4em;
+  width: 2.4em;
+}
+.slot kbd.gl {
+  bottom: -18px;
+}
+.slot kbd.gl img {
+  height: 38px;
+  width: 38px;
+  min-height: 0;
+  min-width: 0;
+}
+.wt kbd.gl {
+  bottom: -14px;
+  right: -14px;
+}
+.wt kbd.gl img {
+  height: 32px;
+  width: 32px;
+  min-height: 0;
+  min-width: 0;
+}
+#sp small kbd.gl img {
+  height: 28px;
+  width: 28px;
+  min-height: 0;
+  min-width: 0;
+}
+#tch kbd.gl img,
+#npcm kbd.gl img {
+  height: 34px;
+  width: 34px;
+}
+#binds kbd.gl img {
+  height: 36px;
+  width: 36px;
+}
+.sticks kbd.gl img {
+  height: 42px;
+  width: 42px;
+}
+.kl kbd.gl img,
+.keys kbd.gl img {
+  height: 34px;
+  width: 34px;
+}
+#cards .kb kbd.gl img,
+.act .kb kbd.gl img {
+  height: 32px;
+  width: 32px;
+  min-height: 0;
+  min-width: 0;
+}
