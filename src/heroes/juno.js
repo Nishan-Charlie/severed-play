@@ -1,7 +1,7 @@
 // Juno: six rounds, each stronger than the last
-import { rnd, pickOne, dist } from '../core/core.js';
-import { puff, sparks, sfx } from '../effects/fx.js';
-import { G, P, has, shake, hitstop } from '../core/state.js';
+import { rnd, pickOne } from '../core/core.js';
+import { sparks, sfx } from '../effects/fx.js';
+import { P, has, shake } from '../core/state.js';
 import { shoot, thrown, burst, heal, flash } from '../combat/combat.js';
 import { num } from '../ui/ui.js';
 const YE = 0xffd76a,
@@ -78,7 +78,7 @@ export default {
     ],
     throw: ['knife', 'Skipping knife', 'Bounces between up to four enemies.'],
   },
-  stats: { vig: 10, end: 10, str: 9, dex: 13, int: 9, arc: 13 },
+  stats: { vig: 10, end: 10, str: 9, dex: 13, arc: 13 },
   grades: { dex: 'C', arc: 'C' },
   cost: { light: 4, heavy: 22, special: 0 },
   badge: { light: () => (P.using ? '' : P.ammo) },

@@ -81,6 +81,79 @@ export const THROWN = {
   wave: () =>
     weld([[new THREE.RingGeometry(1.05, 1.6, 26, 1, H - 1.15, 2.3).rotateX(H), '#ffe9a8']]),
 };
+// A katana's blade: single-edged with a gentle curve (sori), the edge on -y (the side that leads a downward cut), an angled
+// kissaki at the tip, and a pale wavy hamon along the edge. Length runs along +z from z0, the flat faces +-x, like blade().
+function katanaBlade(len, w, th, z0) {
+  const sori = 0.1,
+    n = 14,
+    cx = (t) => sori * t * t,
+    hw = (t) => (w / 2) * (1 - 0.18 * t),
+    shape = (inner) => {
+      const q = new THREE.Shape();
+      q.moveTo(-hw(0), 0);
+      for (let i = 1; i <= n; i++) {
+        const t = (i / n) * 0.86;
+        q.lineTo(cx(t) - hw(t), t * len);
+      }
+      const tip = [cx(1) + hw(1) * 0.55, len];
+      q.quadraticCurveTo(cx(0.95) - hw(0.95) * 0.7, 0.96 * len, ...tip);
+      if (inner) {
+        // the hamon: back down the blade along a wavy line a third of the way in from the edge
+        for (let i = n; i >= 0; i--) {
+          const t = (i / n) * 0.9;
+          q.lineTo(cx(t) - hw(t) + w * (0.3 + 0.07 * Math.sin(t * 38)), t * len);
+        }
+      } else {
+        q.lineTo(cx(0.92) + hw(0.92), 0.92 * len);
+        for (let i = n; i >= 0; i--) {
+          const t = (i / n) * 0.92;
+          q.lineTo(cx(t) + hw(t), t * len);
+        }
+      }
+      return q;
+    },
+    make = (inner, d) => {
+      const g = new THREE.ExtrudeGeometry(shape(inner), {
+        depth: d,
+        bevelEnabled: true,
+        bevelThickness: d * 0.5,
+        bevelSize: Math.min(d * 0.5, w * 0.08),
+        bevelSegments: 1,
+        curveSegments: 6,
+      });
+      g.translate(0, 0, -d / 2);
+      g.rotateX(H);
+      g.rotateZ(H);
+      g.translate(0, 0, z0);
+      return g;
+    };
+  return [
+    [make(false, th), '#9fb0c0'],
+    [make(true, th * 1.18), '#f2f6fa'],
+  ];
+}
+export const katana = () =>
+  weld([
+    // tsuka: a long hilt, pale ray skin under a dark cord wrapped in crossing turns, a dark pommel cap with a red tassel
+    [c(0.029, 0.031, 0.4, 12), '#e6dcc4', [0, 0, 0.47], [H, 0, 0]],
+    ...Array.from({ length: 8 }, (_, i) => [
+      new THREE.TorusGeometry(0.03, 0.0085, 5, 14),
+      '#1c1a2e',
+      [0, 0, 0.3 + i * 0.048],
+      [0, i % 2 ? 0.55 : -0.55, 0],
+    ]),
+    [c(0.034, 0.03, 0.035, 12), '#2a2530', [0, 0, 0.26], [H, 0, 0]],
+    [s(0.016), '#c9a24a', [0, 0, 0.24]],
+    [k(0.02, 0.09, 6), '#c22d3c', [0, -0.03, 0.22], [2.6, 0, 0]],
+    // seppa and tsuba: a round dark guard with a gold rim between two thin gold washers
+    [c(0.045, 0.045, 0.008, 14), '#c9a24a', [0, 0, 0.67], [H, 0, 0]],
+    [c(0.082, 0.082, 0.016, 20), '#2a2530', [0, 0, 0.68], [H, 0, 0]],
+    [new THREE.TorusGeometry(0.082, 0.007, 5, 24), '#c9a24a', [0, 0, 0.68]],
+    [c(0.045, 0.045, 0.008, 14), '#c9a24a', [0, 0, 0.692], [H, 0, 0]],
+    // habaki: the gold collar where the blade leaves the guard
+    [new THREE.BoxGeometry(0.03, 0.062, 0.045), '#d8a640', [0, 0.004, 0.716]],
+    ...katanaBlade(1.42, 0.06, 0.014, 0.696),
+  ]);
 // weapons that can be found; z points away from the hand, the grip is at z .5
 const grip = (l, col = '#4a2f2a', z = 0.5) => [c(0.036, 0.036, l, 8), col, [0, 0, z], [H, 0, 0]];
 export const WEAPON = {
@@ -242,13 +315,7 @@ export const WEAPON = {
       [blade(0.62, 0.12, 0.025, 0.35), '#e6edf0', [0, 0, 0.63]],
       [blade(0.4, 0.05, 0.035, 0.2), '#c22d3c', [0, 0, 0.65]],
     ]),
-  katana: () =>
-    weld([
-      grip(0.38, '#7a1a24', 0.48),
-      [c(0.1, 0.1, 0.03, 12), '#2b2438', [0, 0, 0.68], [H, 0, 0]],
-      [blade(1.6, 0.085, 0.02, 0.2), '#f0dfe0', [0, 0, 0.69]],
-      [blade(1.45, 0.03, 0.028, 0.2), '#d8344a', [0, 0, 0.7]],
-    ]),
+  katana,
   scythe: () =>
     weld([
       [c(0.035, 0.04, 2.1, 8), '#3a2f3a', [0, 0, 0.95], [H, 0, 0]],
@@ -497,6 +564,8 @@ export const WEAPON = {
 };
 // Free CC0 weapon models (Quaternius, KayKit; docs/CREDITS.md), baked to vertex colours by tools/bake_weapons.py, replace the code-built ones where they fit.
 // Same frame as the builders (z away from the hand, grip at z .5). If the file is missing the builders above are used.
+// weapons whose code-built model is better than the baked one (the baked katana was a straight generic sword)
+const CODE_BUILT = new Set(['katana']);
 const WB = await fetch('assets/weapons.json')
   .then((r) => (r.ok ? r.json() : null))
   .catch(() => null);
@@ -509,7 +578,7 @@ if (WB) {
     col = new THREE.Color();
   for (const id of Object.keys(WB)) {
     const code = WEAPON[id];
-    if (!code) continue;
+    if (!code || CODE_BUILT.has(id)) continue;
     WEAPON[id] = () => {
       if (made[id]) return made[id];
       try {
@@ -546,6 +615,74 @@ if (WB) {
       }
     };
   }
+}
+// The weapons modelled for the game (tools/blender/build_arsenal.py -> assets/arsenal.json) replace whatever stood in for them.
+// Smooth-shaded, with occlusion painted in; same frame as the builders. BOW carries what a drawn bow needs (moveSets.js).
+export let BOW = null;
+/** a hero's own weapon as modelled for their Blender figure, or null: own('juno') */
+export let own = () => null;
+const unpack = (s, T) => new T(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer),
+  tint = new THREE.Color();
+/** a mesh packed by tools/blender/arsenal_bake.py (arsenal.json, chests.json) as geometry for paint and ink */
+export function decode(d) {
+  const p = Float32Array.from(unpack(d.p, Int16Array), (x) => (x / 32767) * d.scale),
+    n = Float32Array.from(unpack(d.n, Int8Array), (x) => x / 127),
+    c = unpack(d.c, Uint8Array),
+    C = new Float32Array(c.length),
+    on = new Float32Array(n.length),
+    sum = new Map(),
+    key = (i) =>
+      Math.round(p[i] * 999) + '|' + Math.round(p[i + 1] * 999) + '|' + Math.round(p[i + 2] * 999);
+  for (let i = 0; i < c.length; i += 3) {
+    tint.setRGB(c[i] / 255, c[i + 1] / 255, c[i + 2] / 255, THREE.SRGBColorSpace).toArray(C, i);
+    const k = key(i),
+      v = sum.get(k) || sum.set(k, [0, 0, 0]).get(k);
+    for (let j = 0; j < 3; j++) v[j] += n[i + j];
+  }
+  for (let i = 0; i < n.length; i += 3) {
+    const v = sum.get(key(i)),
+      l = Math.hypot(...v);
+    for (let j = 0; j < 3; j++) on[i + j] = l > 0.01 ? v[j] / l : n[i + j]; // one normal per point, so the ink outline stays closed
+  }
+  const g = new THREE.BufferGeometry(),
+    set = (name, a) => g.setAttribute(name, new THREE.BufferAttribute(a, 3));
+  set('position', p);
+  set('normal', n);
+  set('color', C);
+  set('on', on);
+  g.setIndex(new THREE.BufferAttribute(unpack(d.i, Uint16Array), 1));
+  return g.toNonIndexed();
+}
+const ARS = await fetch('assets/arsenal.json')
+  .then((r) => (r.ok ? r.json() : null))
+  .catch(() => null);
+if (ARS) {
+  const made = {},
+    build = (id) => (made[id] ||= decode(ARS[id]));
+  for (const id of Object.keys(ARS))
+    if (!/^(own_|_bow|arrow)|_(bare|flat)$/.test(id)) WEAPON[id] = () => build(id); // <id>_b: its other half, for the left hand
+  own = (id) => {
+    const k = ARS[`own_${id}_bare`] ? `own_${id}_bare` : 'own_' + id; // a bow comes without its string
+    return ARS[k] ? build(k) : null;
+  };
+  THROWN.peel = () => build('peel_flat');
+  // spun flat, about its own middle
+  THROWN.comeback = () =>
+    build('comeback')
+      .clone()
+      .center()
+      .rotateZ(Math.PI / 2);
+  THROWN.arrow = () => build('arrow').clone().translate(0, 0, -0.5);
+  BOW = {
+    tips: ARS._bow.tips,
+    kael: ARS._bow.kael,
+    eclipse: ARS._bow.eclipse,
+    bare: (id) => build(id + '_bare'),
+    get arrow() {
+      return build('arrow');
+    },
+    cord: weld([[new THREE.CylinderGeometry(0.0055, 0.0055, 1, 5), '#f7f1de', [0, 0.5, 0]]]),
+  };
 }
 export const ARROW = () =>
   weld([

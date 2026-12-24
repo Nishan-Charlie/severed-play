@@ -3,14 +3,14 @@
 import { THREE, V, TAU, rnd, pickOne, dist, yawTo, TEAL, $ } from '../core/core.js';
 import { puff, sparks, cutFx, ringFx, telegraph, kill, sfx } from '../effects/fx.js';
 import { G, P, L, has, stat, shake, slowmo } from '../core/state.js';
-import { foes, near, hit, damage, burst, shoot, bolt, flash, thrown } from './combat.js';
+import { foes, near, hit, burst, shoot, auto, flash, thrown } from './combat.js';
 import { scene } from '../core/core.js';
 import { los } from '../world/world.js';
 import { num } from '../ui/ui.js';
 import { addUpgrades, byId } from '../player/upgrades.js';
 import { build } from './status.js';
 import { stir } from '../world/air.js';
-const mind = () => 1 + 0.04 * (stat('int') - 10);
+const mind = () => 1 + 0.04 * (stat('arc') - 10);
 const awake = (r = 15) => foes().filter((e) => e.st !== 'camp' && dist(e.pos, P.pos) < r);
 export function thunder(e, n) {
   const { x, z } = e.pos;
@@ -40,7 +40,9 @@ export function thunder(e, n) {
   puff(12, x, 0.5, z, 0xfff3a0, { spd: 4, up: 3, size: 0.7, life: 0.35 });
   shake(0.22);
   sfx.thunder();
-  hit(e, n, yawTo(P.pos, e.pos), { big: 1, color: '#ffe66a', kb: 2, pierceGuard: 1, stun: 0.35 });
+  auto(() =>
+    hit(e, n, yawTo(P.pos, e.pos), { big: 1, color: '#ffe66a', kb: 2, pierceGuard: 1, stun: 0.35 }),
+  );
 }
 function star(x, z, n, r = 3.2) {
   const t = telegraph({ shape: 'circle', r }, x, z, 0);
@@ -65,7 +67,7 @@ function star(x, z, n, r = 3.2) {
         spread: 0.3,
       });
       if (k < 1) return false;
-      burst(x, z, r, n, 0xffb04a, { heavy: 1 });
+      auto(() => burst(x, z, r, n, 0xffb04a, { heavy: 1 }));
       sfx.slam();
       return true;
     },
@@ -239,7 +241,7 @@ export function stepCharms(dt) {
     if (!n) continue;
     clock[k] = (clock[k] || 0) + dt;
     if (clock[k] >= CHARMS[k].every(n)) {
-      const r = CHARMS[k].go(n);
+      const r = auto(() => CHARMS[k].go(n));
       if (r !== false) fired(k);
       clock[k] = r === false ? CHARMS[k].every(n) - 0.25 : 0;
     }
@@ -258,7 +260,9 @@ export function stepCharms(dt) {
       if (dist(e.pos, m.position) < e.r + 0.4 && G.t - (hitAt.get(e) || -9) > 0.45) {
         hitAt.set(e, G.t);
         fired('orbit');
-        hit(e, (9 + 2 * n) * mind(), yawTo(P.pos, e.pos), { kb: 3, color: TEAL, pierceGuard: 1 });
+        auto(() =>
+          hit(e, (9 + 2 * n) * mind(), yawTo(P.pos, e.pos), { kb: 3, color: TEAL, pierceGuard: 1 }),
+        );
       }
   });
   if (has('wisp')) {
@@ -336,6 +340,7 @@ const SPECIAL = [
   ],
 ];
 export function omen(e) {
+  if (G.duel) return; // the duel has no charms
   G.omen = (G.omen || 0) + 1;
   if (G.omen < 10 - 2 * has('omen') || !awake(18).some((o) => o !== e && !o.dead)) return;
   G.omen = 0;
@@ -343,5 +348,5 @@ export function omen(e) {
   const [n, f] = pickOne(SPECIAL);
   num(P.pos.x, 3.2, P.pos.z, n, '#ffe66a', 34);
   slowmo(0.35, 0.3);
-  L.timers.push({ t: 0.05, f });
+  L.timers.push({ t: 0.05, f: () => auto(f) });
 }

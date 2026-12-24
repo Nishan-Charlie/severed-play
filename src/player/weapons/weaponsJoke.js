@@ -1,21 +1,21 @@
 // The joke weapons and their tricks: Loud and Wrong, Slip n Slay, Closed Door Policy, the spiked wheel and Skill Issue.
 import { THREE, TAU, rnd, clamp, dist, yawTo, toon, ink, mesh, rim } from '../../core/core.js';
-import { SW, WEAPON } from '../../animation/models.js';
+import { SW, THROWN, WEAPON } from '../../animation/models.js';
 import { puff, arcFx, ringFx, sfx } from '../../effects/fx.js';
 import { G, P, L, shake, hitstop, aim } from '../../core/state.js';
 import { sweep, foes } from '../../combat/combat.js';
 import { mow, props, breakProp } from '../../world/world.js';
 import { num } from '../../ui/ui.js';
 import { scene } from '../../core/core.js';
-import { spd, ahead, step, arc, slam, W, line, strike, setW } from './weaponMoves.js';
+import { spd, ahead, step, arc, slam, W, line, strike, setW, wave } from './weaponMoves.js';
 
 const WEAPONS_JOKE = [
   {
     id: 'megaphone',
     name: 'Loud and Wrong',
-    kind: 'Megaphone',
+    kind: 'Screaming horn',
     floor: 2,
-    grades: { int: 'B', arc: 'C' },
+    grades: { arc: 'B' },
     status: null,
     color: 0xff7a4a,
     cost: { light: 9, heavy: 30 },
@@ -59,7 +59,7 @@ const WEAPONS_JOKE = [
   {
     id: 'peel',
     name: 'Slip n Slay',
-    kind: 'Banana peels',
+    kind: 'Bunch of bananas',
     ranged: 1,
     floor: 1,
     grades: { dex: 'C', arc: 'B' },
@@ -106,7 +106,7 @@ const WEAPONS_JOKE = [
   {
     id: 'door',
     name: 'Closed Door Policy',
-    kind: 'Door shield',
+    kind: 'Castle door',
     floor: 2,
     grades: { str: 'A' },
     status: null,
@@ -147,7 +147,7 @@ const WEAPONS_JOKE = [
         mv: 0.1,
         fn() {
           const p = ahead(2.8);
-          slam(p, 2.5, 34, { stun: 0.9 });
+          slam(p, 2.5, 34, { stun: 0.9, wave: 0xcdb58a });
           wall(p, P.yaw, W);
         },
       };
@@ -156,15 +156,15 @@ const WEAPONS_JOKE = [
   {
     id: 'wheel',
     name: 'Doomscroll Wheel',
-    kind: 'Spiked wheel',
+    kind: 'Bone wheel',
     floor: 3,
     grades: { str: 'B', dex: 'B' },
-    status: null,
+    status: ['bleed', 15],
     color: 0xe8dcb4,
     cost: { light: 12, heavy: 32 },
     icons: ['slam', 'dash'],
     moves: [
-      'Infinite Scroll: A spiked wheel rolls out and shoves everything ahead',
+      'Infinite Scroll: A wheel of fangs rolls out, cutting and shoving everything ahead',
       'Doomscrolling: Roll forward for a second and a half, grinding through everything',
     ],
     light() {
@@ -215,15 +215,15 @@ const WEAPONS_JOKE = [
   {
     id: 'chicken',
     name: 'Skill Issue',
-    kind: 'Rubber chicken',
+    kind: 'Haunted chicken',
     floor: 0,
     grades: { dex: 'C', arc: 'C' },
-    status: null,
-    color: 0xffd93a,
+    status: ['curse', 9],
+    color: 0xc89aff,
     cost: { light: 6, heavy: 22 },
     icons: ['fist', 'star'],
     moves: [
-      'Skill Issue: Fast floppy slaps that squeak; one hit in eight makes them laugh themselves stunned',
+      'Skill Issue: Fast floppy slaps that squeak and build curse; one hit in eight makes them laugh themselves stunned',
       'Emotional Damage: A huge wind-up slap that hits very hard',
     ],
     light() {
@@ -294,7 +294,7 @@ function honk(big) {
   );
 }
 function rant(r, n, i) {
-  ringFx(P.pos.x, P.pos.z, r, W.color, 0.4);
+  wave(P.pos, r, 0xfff3e6);
   puff(12, P.pos.x, 0.9, P.pos.z, 0xffe9a8, { spd: r * 2.2, up: 0.5, size: 0.6, life: 0.3 });
   mow(P.pos.x, P.pos.z, r);
   sweep({ shape: 'circle', r }, P.yaw, (e) =>
@@ -306,7 +306,7 @@ let peels = [],
   peelG = null;
 function lay(x, z) {
   const w = W,
-    g = peelG || (peelG = WEAPON.peel()),
+    g = peelG || (peelG = THROWN.peel()),
     m = mesh(g, rim(toon(0xffffff, { vertexColors: true })), P.pos.x, 1.2, P.pos.z, scene);
   m.add(new THREE.Mesh(g, ink));
   m.scale.setScalar(1.3);
@@ -324,10 +324,10 @@ function lay(x, z) {
       const f = Math.min(1, t / 0.32);
       m.position.set(
         a.x + (x - a.x) * f,
-        0.14 + Math.sin(f * Math.PI) * 1.6 * (1 - f * 0.3),
+        0.03 + Math.sin(f * Math.PI) * 1.6 * (1 - f * 0.3),
         a.z + (z - a.z) * f,
       );
-      m.rotation.set(1.45, f < 1 ? t * 14 : t * 0 + 0.6, 0.3);
+      m.rotation.set(0, f < 1 ? t * 14 : 0.6, 0);
       if (f < 1) return false;
       age += dt;
       if (age > 5) m.visible = ((age * 10) | 0) % 2 === 0;
@@ -357,13 +357,20 @@ function lay(x, z) {
 }
 // Closed Door Policy: a door drops in front of you for three seconds; enemies are shoved out of it and cannot cross.
 // (Enemy shots are not tracked anywhere, so it blocks bodies only.)
+let doorG;
 function wall(p, yaw, w) {
-  const m = mesh(new THREE.BoxGeometry(3.4, 2.3, 0.32), rim(toon(0x9a6a38)), p.x, 3.4, p.z, scene);
+  // the door in his hands, stood up and made into a pair of gates
+  const g = (doorG ||= WEAPON.door()
+      .clone()
+      .translate(0, 0.13, -0.56)
+      .rotateX(-Math.PI / 2)
+      .scale(1.9, 1.32, 1.5)),
+    paint = rim(toon(0xffffff, { vertexColors: true })),
+    m = new THREE.Group();
+  m.position.set(p.x, 3.4, p.z);
   m.rotation.y = yaw;
-  m.add(new THREE.Mesh(m.geometry, ink));
-  for (const y of [-0.7, 0.7])
-    mesh(new THREE.BoxGeometry(3.45, 0.2, 0.36), toon(0x3a3a46), 0, y, 0, m);
-  mesh(new THREE.SphereGeometry(0.12, 10, 8), toon(0xd8a640), 1.2, 0, 0.24, m);
+  scene.add(m);
+  for (const x of [-0.87, 0.87]) mesh(g, paint, x, 0, 0, m).add(new THREE.Mesh(g, ink));
   const sy = Math.sin(yaw),
     cy = Math.cos(yaw);
   let t = 0;

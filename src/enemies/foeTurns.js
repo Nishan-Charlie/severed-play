@@ -1,5 +1,6 @@
 // Turn-taking and positioning: who may press the attack, attack slots around the hero, and idle circling (see steer.js).
-import { rnd, clamp, dist } from '../core/core.js';
+import { clamp, dist } from '../core/core.js';
+import { random, randomStep, rnd } from '../core/random.js';
 import { telegraph, sfx } from '../effects/fx.js';
 import { G, P, L } from '../core/state.js';
 import { solid, open, los, toward } from '../world/world.js';
@@ -14,6 +15,7 @@ const hash = new S.Hash(),
   SO2 = new S.Out(),
   RP = { x: 0, z: 0 };
 S.bindWorld({ solid, open, los, toward });
+S.setRandom(randomStep);
 const MVP = {
     melee: { r: 2.2, wr: 1.4, zz: 0.25 },
     flank: { r: 2.2, wr: 1, zz: 0.45 },
@@ -29,7 +31,9 @@ export function assignTurns(dt) {
   hash.build(L.enemies);
   slots.setMelee(clamp(G.tokens || 2, 2, 3));
   slots.begin(P, P.yaw || 0, dt);
-  const on = L.enemies.filter((e) => !e.boss && !['camp', 'alert', 'spawn'].includes(e.st));
+  const on = L.enemies.filter(
+    (e) => !e.boss && !e.noTurn && !['camp', 'alert', 'spawn'].includes(e.st),
+  );
   let mt = on.filter((e) => e.turn && SLOT.has(e.mv)).length,
     sw = on.filter((e) => e.turn && e.mv === 'swarm').length; // slotted attackers never outnumber the melee slots; one swarmer dives at a time
   for (const pool of ['light', 'melee', 'ranged']) {
@@ -64,7 +68,7 @@ export function assignTurns(dt) {
 }
 // Keep pressing while there is breath left, then rest briefly and let someone else in
 const endTurn = (e) => {
-  if (Math.random() < 0.3) e.back = rnd(0.35, 0.7);
+  if (random() < 0.3) e.back = rnd(0.35, 0.7);
   e.stam--;
   if (e.stam > 0) {
     e.cd = rnd(0.1, 0.35);
@@ -167,12 +171,12 @@ function steerIdle(e, dt, d, to, sight, s) {
     const dx = f.x - e.pos.x,
       dz = f.z - e.pos.z,
       l = Math.hypot(dx, dz) || 1,
-      zz = Math.sin(G.t * 4.6 + sd.phase) * 0.9 * s;
+      zz = Math.sin(G.time * 4.6 + sd.phase) * 0.9 * s;
     acc = 44;
     if (l > (e.turn ? 0.9 : 4.2)) {
       S.pathTo(e, f.x, f.z, s * (e.turn ? 1.3 : 1), o);
       o.add((-dz / l) * zz, (dx / l) * zz);
-    } else S.strafe(e, P, dt, 4.2, s * 0.7, o);
+    } else S.strafe(e, f, dt, 4.2, s * 0.7, o);
     face = to;
   } else {
     if (!e.turn) slots.M.drop(e);
@@ -180,14 +184,14 @@ function steerIdle(e, dt, d, to, sight, s) {
         e,
         e.turn ? (mv === 'flank' || mv === 'hflank' ? 'flank' : 'melee') : 'wait',
       ),
-      R = k === 'melee' ? m.r : (e.hold || 5) + m.wr;
+      R = k === 'melee' ? m.r : (e.stay || 5) + m.wr;
     ringPt(R);
     const sp = s * (m.spd || 1);
     if (k === 'melee' && (!sight || d > 16)) S.pathTo(e, f.x, f.z, sp * 1.2, o);
     else S.arrive(e, RP.x, RP.z, sp * (k === 'melee' ? 1.15 : 0.85), 2.6, o);
     if (m.zz && d < 14) {
       const l = d || 1,
-        zz = Math.sin(G.t * (1.4 + sd.phase * 0.3) + sd.phase) * m.zz * sp;
+        zz = Math.sin(G.time * (1.4 + sd.phase * 0.3) + sd.phase) * m.zz * sp;
       o.add(((f.z - e.pos.z) / l) * zz, (-(f.x - e.pos.x) / l) * zz);
     } // weave across the approach
     if (mv === 'spear' && d < 2.4) o.add(-Math.sin(to) * s * 1.1, -Math.cos(to) * s * 1.1); // it wants room to poke

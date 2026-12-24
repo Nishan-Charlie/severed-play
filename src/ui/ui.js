@@ -1,9 +1,10 @@
 // All interface code: screens, hero select, cards, and what is shown during play
 import { $, V, clamp, rnd, cam, calm } from '../core/core.js';
-import { G, P, L, S, has, levelCost } from '../core/state.js';
+import { G, P, L, S, has, lift } from '../core/state.js';
 import { drawMini } from '../world/world.js';
 import { label, glyph, pad } from './gamepad.js';
-import { amount, unlocked } from '../progression/progress.js';
+import { amount, unlocked, levelAt, xpTotal, save } from '../progression/progress.js';
+import { drawXp } from './xpBar.js';
 import { STATS, AFFIX, cur, TIER_C, GRADE } from '../player/weapons.js';
 import { byId } from '../player/upgrades.js';
 import { gicon, GI, UI, KEEP } from '../icons/gameicons.js';
@@ -11,6 +12,7 @@ import { STATUS } from '../combat/status.js';
 import * as ST from '../combat/status.js';
 import { chest } from '../run/loot.js';
 import { left } from '../run/waves.js';
+import { FLOW } from '../player/flow.js';
 // every ICON/svg name resolves to a game-icons.net icon (UI map in gameicons.js); ICON keeps the raw path data for canvas use (512 box)
 export const ICON = Object.fromEntries(
   Object.entries(UI).map(([k, v]) => [
@@ -52,7 +54,7 @@ export function num(x, y, z, txt, color = '#fff6df', size = 20) {
   n.done = false;
   n.hit = hit;
   n.vx = hit ? rnd(-1.1, 1.1) : 0;
-  n.p.set(x + rnd(-0.3, 0.3), y, z);
+  n.p.set(x + rnd(-0.3, 0.3), lift(x, y, z), z);
   n.d.className = hit ? 'num dmg' : 'num';
   n.d.textContent = txt;
   n.d.style.color = hit && color === '#fff6df' ? '#ffffff' : color;
@@ -76,6 +78,7 @@ const WK = {
   curse: ['Curse', '#c89aff'],
   wind: ['Wind', '#dff3ea'],
   burn: ['Burn', '#ffa040'],
+  shock: ['Shock', '#ffe866'],
 };
 let cardOn = false,
   cardAge = 0;
@@ -195,7 +198,7 @@ export const sheet = () => {
   return `${KN.map((k) => `${STATS[k][0]} ${P.stats[k]}`).join(', ')}. In hand: ${w ? `${w.label} ${w.name}` : P.hero.weapon}.`;
 };
 /* levelling: works with mouse, keyboard focus and controller */
-let shownA = 0,
+let shownA = null, // the XP total on show, running up to the real one
   pend = 0;
 const flies = [...Array(24)].map(() => {
   const d = document.createElement('div');
@@ -230,7 +233,7 @@ function stepFly(dt) {
   }
   const r = flyR || { left: 0, top: 0, height: 0 },
     tx = r.left + 14,
-    ty = r.top + r.height / 2; // the counter's spot is read at most twice a second, and only while Aura is flying, so the frame never forces a layout
+    ty = r.top + r.height / 2; // the counter's spot is read at most twice a second, and only while XP is flying, so the frame never forces a layout
   for (const f of flies) {
     if (!f.on) continue;
     f.t += dt;
@@ -249,12 +252,12 @@ function stepFly(dt) {
       $('aura').classList.add('bump');
     }
   }
-  const goal = (P.aura || 0) - Math.max(0, pend);
+  const goal = xpTotal() - Math.max(0, pend);
+  if (shownA === null) shownA = goal;
   shownA += (goal - shownA) * Math.min(1, dt * 9);
   if (Math.abs(goal - shownA) < 0.5) shownA = goal;
 }
 export const AURA_I = '<img class="aui" src="assets/ui/aura.png" alt="" draggable="false">';
-const pct = (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}%`;
 // what one more level of a stat changes, as [what, now, after]
 // weapons in hand and carried: the hero's own and the one found, held one first
 export const weaps = () => {
@@ -295,76 +298,11 @@ export const ailIcon = (q) => {
 export const resistOf = (q, st) =>
   typeof ST.resistPct === 'function' ? ST.resistPct(q, st || P.stats) : null;
 export const gr = (l) => (l ? `<i class="gr g${l}">${l}</i>` : '');
-// the lines for ailment resistance a stat raises: [name, now, next]
-const resist = (k, nx) => {
-  if (typeof ST.resistPct !== 'function') return [];
-  const out = [];
-  for (const q in AILS()) {
-    let a, b;
-    try {
-      a = ST.resistPct(q, P.stats);
-      b = ST.resistPct(q, nx);
-    } catch {
-      return [];
-    }
-    if (typeof a !== 'number' || typeof b !== 'number' || Math.abs(a - b) < 1e-6) continue;
-    const sc = Math.max(Math.abs(a), Math.abs(b)) <= 1 ? 100 : 1;
-    out.push([
-      ({ frost: 'Frost' }[q] || AILS()[q].name) + ' resist',
-      Math.round(a * sc) + '%',
-      Math.round(b * sc) + '%',
-      'rs',
-      ailIcon(q),
-    ]);
-  }
-  return out;
-};
-function gains(k, g) {
-  const s = P.stats[k] || 10,
-    nx = { ...P.stats, [k]: s + 1 },
-    rs = resist(k, nx),
-    wr = weaps()
-      .filter((w) => w.g[k] || 'strdexintarc'.includes(k))
-      .map((w) => {
-        const a = wbonus(w.g, P.stats),
-          b = wbonus(w.g, nx);
-        return [
-          w.name + gr(w.g[k]),
-          w.g[k] ? pct(a) : 'unchanged',
-          w.g[k] ? pct(b) : '',
-          'wl' + (w.held ? ' held' : '') + (w.g[k] ? '' : ' dim'),
-          gicon(w.id, 'gi w'),
-        ];
-      });
-  return {
-    vig: [
-      ['Max health', P.max, P.max + 8],
-      ...(typeof ST.resistPct === 'function'
-        ? rs
-        : [['Ailment resistance', pct(0.03 * (s - 10)), pct(0.03 * (s - 9))]]),
-      ...wr,
-    ],
-    end: [
-      ['Stamina', P.staM, P.staM + 4],
-      ['Stamina recovery', pct(0.025 * (s - 10)), pct(0.025 * (s - 9))],
-      ...rs,
-      ...wr,
-    ],
-    str: [['Guard breaking', '', 'stronger'], ...wr, ...rs],
-    dex: [['Attack speed', '', 'quicker'], ...wr, ...rs],
-    int: [['Charm power', pct(0.04 * (s - 10)), pct(0.04 * (s - 9))], ...wr, ...rs],
-    arc: [
-      ['Status buildup', pct(0.045 * (s - 10)), pct(0.045 * (s - 9))],
-      ['Better chest rolls', pct(0.02 * (s - 10)), pct(0.02 * (s - 9))],
-      ...wr,
-      ...rs,
-    ],
-  }[k];
-}
-// In a run Aura is unbanked: it is banked into the hub (Mirror of Clout) when you go on from a rest or a boss falls. Stats grow only in the hub now.
+// XP fills a bar and becomes levels (progress.js). Stats grow only in the hub, at the Mirror of Clout.
 export function showStats() {
+  const { lvl, xp, need } = levelAt(xpTotal());
   $('points').innerHTML =
-    `<span class="abal">${AURA_I}<b>${P.aura || 0}</b> Aura</span><span>Banked when you go on</span>`;
+    `<span class="abal">${AURA_I}<b>Level ${lvl}</b>, ${xp} / ${need} XP</span><span>${save.pts ? `${save.pts} to spend at the Mirror of Clout` : 'Each level raises one stat at the Mirror of Clout'}</span>`;
   $('stats').innerHTML = '';
   $('stats').onclick = null;
 }
@@ -381,11 +319,12 @@ export function showFound(w) {
     )
     .join('');
   $('finfo').innerHTML =
-    `<li>Grows with <b>${grades(w.grades)}</b></li>${st ? `<li><b style="color:${{ bleed: '#b01e30', frost: '#2f7fa0', poison: '#5d7d12', curse: '#7a3ab0' }[w.status[0]]}">${st.name}</b>. ${st.text}</li>` : ''}${w.affix ? `<li><b>${AFFIX[w.affix][0]}</b>. ${AFFIX[w.affix][1]}</li>` : ''}<li>${c ? `Replaces your ${c.label} ${c.name}` : 'Your special, throw and own weapon stay with you'}</li>`;
+    `<li>Grows with <b>${grades(w.grades)}</b></li>${st ? `<li><b style="color:${{ bleed: '#b01e30', frost: '#2f7fa0', poison: '#5d7d12', curse: '#7a3ab0', burn: '#b8560e', disease: '#7d6420', shock: '#8a6d00' }[w.status[0]]}">${st.name}</b>. ${st.text}</li>` : ''}${w.affix ? `<li><b>${AFFIX[w.affix][0]}</b>. ${AFFIX[w.affix][1]}</li>` : ''}<li>${c ? `Replaces your ${c.label} ${c.name}` : 'Your special, throw and own weapon stay with you'}</li>`;
 }
 export function buildSlots(h) {
   const W = cur();
   const K = ['light', 'special', 'parry', 'heavy', 'throw'];
+  for (const k of K) delete last['s' + k]; // new buttons start without their badges
   $('slots').innerHTML = K.map(
     (k) =>
       `<div class="slot" data-k="${k}">${svg(k === 'parry' ? 'shield' : W && k === 'light' ? W.icons[0] : W && k === 'heavy' ? W.icons[1] : h.slots[k][0])}<em></em>${label(k)}</div>`,
@@ -433,7 +372,7 @@ export function showCards(offer, all, left) {
 }
 /* play */
 /* the stats panel under the flasks and the row of what you carry */
-const SK = ['vig', 'end', 'str', 'dex', 'int', 'arc'],
+const SK = ['vig', 'end', 'str', 'dex', 'arc'],
   FAV = [
     [/less damage taken|take \d+% less/i, 'shield', 0],
     [/more damage taken|take \d+% more/i, 'broken-shield', 1],
@@ -513,6 +452,20 @@ export const resetHud = () => {
   last = {};
 };
 let hpLag = 100;
+// the test modes have rolls in place of stamina: one arc for each, filling as it returns
+function rollRing() {
+  const n = P.rolls || 0,
+    max = FLOW.rolls,
+    w = 100 / max;
+  $('ring').style.opacity = n < max ? 1 : 0;
+  let d = '';
+  for (let i = 0; i < max; i++) {
+    const f = Math.max(0, Math.min(1, n - i)) * (w - 5);
+    d += `${f} ${w - f} `;
+  }
+  $('ringv').style.strokeDasharray = d;
+  $('ringv').style.stroke = n < 1 ? '#ff6a4a' : '#8fd05a';
+}
 export function hud(dt) {
   put('hpw', P.max, (v) => {
     $('hpbar').style.width = Math.min(460, 170 + v * 1.6) + 'px';
@@ -529,12 +482,15 @@ export function hud(dt) {
     flN = n;
     $('flasks').innerHTML = flaskRow(n, m, dr) + label('drink');
   });
-  pv.set(P.pos.x + 0.75, 1.9, P.pos.z).project(cam);
+  pv.set(P.pos.x + 0.75, 1.9 + (G.stage ? P.pos.y : 0), P.pos.z).project(cam);
   $('ring').style.transform =
     `translate(${(pv.x * 0.5 + 0.5) * innerWidth}px,${(-pv.y * 0.5 + 0.5) * innerHeight - 23}px)`;
-  $('ring').style.opacity = P.sta < P.staM - 1 ? 1 : 0;
-  $('ringv').style.strokeDasharray = `${Math.max(0, (P.sta / P.staM) * 100)} 100`;
-  $('ringv').style.stroke = P.sta < 22 ? '#ff6a4a' : '#8fd05a';
+  if (G.duel) rollRing();
+  else {
+    $('ring').style.opacity = P.sta < P.staM - 1 ? 1 : 0;
+    $('ringv').style.strokeDasharray = `${Math.max(0, (P.sta / P.staM) * 100)} 100`;
+    $('ringv').style.stroke = P.sta < 22 ? '#ff6a4a' : '#8fd05a';
+  }
   for (const s of $('slots').children) {
     const k = s.dataset.k,
       b =
@@ -607,6 +563,22 @@ export function hud(dt) {
   stepFly(dt);
   drawSide();
   put('wave', G.round, (v) => ($('wave').textContent = `Wave ${v}`));
+  put('score', Math.round(G.score || 0), (v) => {
+    $('scoren').textContent = v.toLocaleString();
+  });
+  put('kills', G.kills || 0, (v) => {
+    $('killsn').textContent = v;
+  });
+  put('flaw', G.flawless || 0, (v) => {
+    $('flawlessn').textContent = v;
+    const box = $('flawbox');
+    box.classList.toggle('on', v > 0);
+    box.classList.remove('pop');
+    if (v > 0) {
+      void box.offsetWidth;
+      box.classList.add('pop');
+    }
+  });
   put(
     'clock',
     G.boss || G.sub || G.mode === 'title'
@@ -628,15 +600,8 @@ export function hud(dt) {
     },
   );
   $('left').textContent = '';
-  put('aura', Math.round(shownA) + '|' + levelCost(), (v) => {
-    const [a, c] = v.split('|').map(Number),
-      r = a >= c;
-    $('auran').textContent = a;
-    $('aringv').setAttribute('stroke-dashoffset', (100 - Math.min(1, a / c) * 100).toFixed(1));
-    if (!$('aico').firstChild) $('aico').innerHTML = AURA_I;
-    $('aura').classList.remove('ready');
-    $('anext').textContent = 'unbanked';
-  });
+  if (!$('aico').firstChild) $('aico').innerHTML = AURA_I;
+  drawXp(shownA ?? xpTotal(), put, num);
   put('amult', P.streak > 1 ? Math.min(2.5, 1 + (P.streak - 1) * 0.1).toFixed(1) : '', (v) => {
     $('amult').textContent = v ? `×${v}` : '';
     $('amult').classList.remove('pop');

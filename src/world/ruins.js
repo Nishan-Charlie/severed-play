@@ -3,14 +3,9 @@
 // nothing here builds meshes or touches the scene, so another module (the chamber generator) decides when to draw and when to free.
 //   ruinsKit()            piece ids grouped by role
 //   placeRuin(role,x,z,rotY,rng,o)  one placement: instanced items (the `batch` row format of world.js) + collider specs
-//   dressRuins(shape,rng,o)         placements for a whole chamber by the rules below
-//   ruinBatches(list)     {propId:[rows]} ready for world.js batch(c,baked(id),paint,rows)
-//   commitRuin(pl) / dropRuin(handles)  make and free the colliders through world.js solidBox / solidDisc (call raster() afterwards)
+//   (dressRuins / ruinBatches / commitRuin / dropRuin, the old whole-chamber placer, are in archive/src/world/ruins.js)
 // A piece's local +x runs along its length, and rotY turns it like THREE rotation.y does; x,z is the middle of the footprint on the floor.
-import { solidBox, solidDisc, dropSolid } from './world.js';
 
-const TAU = Math.PI * 2,
-  GRID = 4;
 // id: [role, length (local x), depth (local z), height, collider], measured from the baked meshes (props.json).
 // collider: 'wall' one box along the length; 'piers' the two side posts of an opening (gap = opening width); 'disc' a round post; 'box' a block; 'arc' a quarter turn.
 const P = {
@@ -81,7 +76,6 @@ export function ruinsKit() {
   k.statue = ['statue', 'statueBroken'];
   return k;
 }
-export const ruinSize = (id) => ({ len: P[id][1], depth: P[id][2], height: P[id][3] });
 
 const pick = (rng, l) => {
   let s = 0;
@@ -213,179 +207,4 @@ export function placeRuin(role, x, z, rotY = 0, rng = Math.random, o = {}) {
     colliders: o.noBody ? [] : bodies(id, x, z, rotY),
     r: Math.max(P[id][1], P[id][2]) / 2,
   };
-}
-
-export const ruinBatches = (list) => {
-  const b = {};
-  for (const p of list) for (const i of p.items) (b[i.prop] || (b[i.prop] = [])).push(i.m);
-  return b;
-};
-export const commitRuin = (pl) =>
-  pl.colliders.map((c) =>
-    c.k === 'box'
-      ? solidBox(c.x, c.z, c.hw, c.hd, c.yaw, c.h)
-      : solidDisc(c.x, c.z, c.r, c.h, c.nav, c.phys),
-  ); // keep the result and give it to dropRuin
-export const dropRuin = (hs) => {
-  for (const h of hs) dropSolid(h);
-};
-
-// ── placement rules ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-// dressRuins(shape,rng,o): `shape` is a shapes.js Shape (needs per, at(t), depth(x,z), poly). Options: clear {x,z,r} the fighting area kept empty (default the
-// middle, 11 m), large (default: floor over 900 m2) allows a centrepiece, density (1), mossy (.3), inset (2.1) how far the wall line stands inside the edge.
-// 1 walls follow the edge in 4 m modules in runs with random breaks; a run ends in a half wall, and broken walls drop rubble and ivy at their feet
-// 2 one or two modules become an arch; 3 pillars stand in a row 5 m inside the wall (some broken, some fallen) or in a ring round the fighting area
-// 4 a statue on its plinth near the wall; 5 the centrepiece (large rooms) sits just outside the fighting area; 6 a few paving slabs on the 4 m grid
-// Nothing is placed inside the clear disc or on top of another placement.
-export function dressRuins(shape, rng = Math.random, o = {}) {
-  const cl = o.clear || { x: 0, z: 0, r: 11 },
-    dens = o.density ?? 1,
-    mossy = o.mossy ?? 0.3,
-    inset = o.inset ?? 2.1,
-    P2 = shape.poly;
-  let ar = 0;
-  for (let i = 0; i < P2.length; i++) {
-    const q = P2[(i + 1) % P2.length];
-    ar += P2[i][0] * q[1] - q[0] * P2[i][1];
-  }
-  ar = Math.abs(ar) / 2;
-  const large = o.large ?? ar > 900,
-    out = [],
-    taken = [];
-  const free = (x, z, r, m = 1.2) =>
-    shape.depth(x, z) >= r * 0.7 + m &&
-    Math.hypot(x - cl.x, z - cl.z) > cl.r + r &&
-    !taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + r - 0.15);
-  const put = (role, x, z, y, opt = {}) => {
-    const p = placeRuin(role, x, z, y, rng, { mossy, ...opt });
-    if (opt.force || free(x, z, p.r)) {
-      out.push(p);
-      if (!opt.loose) taken.push({ x, z, r: p.r * 0.9 });
-      return p;
-    }
-    return null;
-  };
-  // 1 walls: modules of 4 m along the edge, a run is some modules long, a gap is one or two modules
-  let t = rng() * GRID,
-    run = false,
-    left = 0;
-  const end = shape.per;
-  while (t < end - GRID / 2) {
-    const q = shape.at(t + GRID / 2),
-      x = q.x - q.nx * inset,
-      z = q.z - q.nz * inset,
-      yaw = Math.atan2(-q.tz, q.tx);
-    if (!run) {
-      if (left-- <= 0) {
-        run = true;
-        left = 2 + Math.floor(rng() * 5);
-        const e = put(
-          'wallEnd',
-          x - (q.tx * GRID) / 2 + q.tx * 1,
-          z - (q.tz * GRID) / 2 + q.tz * 1,
-          yaw,
-        );
-        if (e && rng() < 0.7)
-          put('pillar', x - (q.tx * GRID) / 2, z - (q.tz * GRID) / 2, 0, {
-            id: rng() < 0.6 ? 'colTall' : 'colMid',
-          });
-      } else t += GRID;
-      continue;
-    }
-    if (--left <= 0) {
-      run = false;
-      left = 1 + Math.floor(rng() * 2);
-      put('wallEnd', x + q.tx * 1, z + q.tz * 1, yaw + Math.PI);
-      t += GRID;
-      continue;
-    }
-    const arch = rng() < 0.07 * dens && out.filter((p) => p.role === 'arch').length < 2,
-      p = put(arch ? 'arch' : 'wall', x, z, yaw);
-    if (p && !arch && /Broken|Low/.test(p.id)) {
-      put(
-        'rubble',
-        x + q.nx * -0.9 + q.tx * (rng() - 0.5) * 2,
-        z + q.nz * -0.9 + q.tz * (rng() - 0.5) * 2,
-        rng() * TAU,
-        { noBody: rng() < 0.4 },
-      );
-      if (rng() < 0.5)
-        put(
-          'overgrowth',
-          x + q.tx * (rng() - 0.5) * 3 - q.nx * 0.5,
-          z + q.tz * (rng() - 0.5) * 3 - q.nz * 0.5,
-          rng() * TAU,
-          { loose: 1, noBody: 1 },
-        );
-    } else if (p && rng() < 0.22 * dens)
-      put(
-        'overgrowth',
-        x + q.tx * (rng() - 0.5) * 3 - q.nx * 0.6,
-        z + q.tz * (rng() - 0.5) * 3 - q.nz * 0.6,
-        rng() * TAU,
-        { loose: 1, noBody: 1 },
-      );
-    t += GRID;
-  }
-  // 3 pillars: a row paralleling a stretch of wall, or a ring round the fighting area
-  const ring = large && rng() < 0.55;
-  if (ring) {
-    const R = cl.r + 4.2,
-      n = Math.round((TAU * R) / 6.5),
-      a0 = rng() * TAU;
-    for (let i = 0; i < n; i++) {
-      const a = a0 + (i / n) * TAU;
-      if (rng() < 0.18) continue;
-      const x = cl.x + Math.sin(a) * R,
-        z = cl.z + Math.cos(a) * R;
-      if (rng() < 0.2) put('fallen', x, z, a + Math.PI / 2 + (rng() - 0.5) * 0.5);
-      else put('pillar', x, z, 0);
-    }
-  } else
-    for (let row = 0, rows = Math.ceil((large ? 2 : 1) * dens); row < rows; row++) {
-      let s = rng() * end;
-      const n = 4 + Math.floor(rng() * 4);
-      for (let i = 0; i < n; i++, s += 5.2) {
-        const q = shape.at(s),
-          x = q.x - q.nx * (inset + 3.4 + row * 4.6),
-          z = q.z - q.nz * (inset + 3.4 + row * 4.6);
-        if (rng() < 0.22)
-          put('fallen', x, z, Math.atan2(-q.tz, q.tx) + Math.PI / 2 + (rng() - 0.5) * 0.6);
-        else put('pillar', x, z, 0);
-      }
-    }
-  // 4 statues on plinths, facing the middle
-  for (let i = 0, n = Math.round((large ? 2 : 1) * dens); i < n; i++) {
-    const q = shape.at(rng() * end),
-      x = q.x - q.nx * (inset + 2.6),
-      z = q.z - q.nz * (inset + 2.6);
-    put('statue', x, z, Math.atan2(cl.x - x, cl.z - z) + Math.PI / 2);
-  }
-  // 5 the centrepiece, just outside the fighting area where the floor is deepest
-  if (large) {
-    let best = null,
-      bd = -1;
-    for (let k = 0; k < 40; k++) {
-      const a = rng() * TAU,
-        R = cl.r + 4.5,
-        x = cl.x + Math.sin(a) * R,
-        z = cl.z + Math.cos(a) * R,
-        d = shape.depth(x, z);
-      if (d > bd && free(x, z, 2.6, 2)) {
-        bd = d;
-        best = { x, z };
-      }
-    }
-    if (best) put('centre', best.x, best.z, (Math.floor(rng() * 4) * Math.PI) / 2);
-  }
-  // 6 paving slabs on the 4 m grid, in short runs
-  for (let k = 0, n = Math.round(3 * dens); k < n; k++) {
-    let x = Math.round((cl.x + (rng() - 0.5) * 40) / GRID) * GRID,
-      z = Math.round((cl.z + (rng() - 0.5) * 30) / GRID) * GRID;
-    const dx = rng() < 0.5 ? GRID : 0,
-      dz = dx ? 0 : GRID;
-    for (let i = 0, m = 2 + Math.floor(rng() * 3); i < m; i++, x += dx, z += dz)
-      put('paving', x, z, (Math.floor(rng() * 4) * Math.PI) / 2, { loose: 1, noBody: 1 });
-  }
-  return out;
 }

@@ -1,11 +1,13 @@
 // The minimap: the floor's outline, trails, ledges and chasms, the plaza and map marks.
 import { TAU, clamp } from '../core/core.js';
+import { G } from '../core/state.js';
 import { trail } from './terrainNoise.js';
 import { PLAZA, marks } from './worldPhysics.js';
 import { bound, ROOM, cliffs } from './stage.js';
 import { chunks } from './chunks.js';
 
 export function drawMini(g, p, S, range) {
+  if (G.stage) return G.stage.mini(g, p, S, range);
   const s = S / 2 / range,
     q = (x, z, f) => {
       const a = (x - p.x) * s + S / 2,

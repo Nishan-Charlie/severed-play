@@ -1,35 +1,34 @@
 // Hits, damage, projectiles and pickups shared by heroes and enemies
+import { THREE, scene, V, rnd, clamp, angd, dist, yawTo, TEAL, toon, inked } from '../core/core.js';
+import { puff, sparks, cutFx, ringFx, sfx } from '../effects/fx.js';
 import {
-  THREE,
-  scene,
-  V,
-  TAU,
-  rnd,
-  clamp,
-  angd,
-  dist,
-  yawTo,
-  TEAL,
-  RED,
-  mesh,
-  toon,
-  inked,
-} from '../core/core.js';
-import { puff, sparks, arcFx, cutFx, ringFx, kill, sfx } from '../effects/fx.js';
-import { G, P, L, S, has, emit, shake, hitstop, slowmo, gainAura, dealt } from '../core/state.js';
+  G,
+  P,
+  L,
+  has,
+  emit,
+  shake,
+  hitstop,
+  slowmo,
+  gainAura,
+  dealt,
+  lift,
+} from '../core/state.js';
+import { TUNE } from '../player/tune.js';
+import { dev } from '../core/dev.js';
 import {
   solid,
   los,
+  groundAt,
   props,
   debris,
   breakProp,
   mow,
   blast,
   addDebris,
-  world,
   drops,
 } from '../world/world.js';
-import { num, banner, auraFly } from '../ui/ui.js';
+import { num, auraFly } from '../ui/ui.js';
 import { THROWN, react } from '../animation/models.js';
 import { ragdoll } from '../animation/ragdoll.js';
 import { omen } from './charms.js';
@@ -57,7 +56,7 @@ export const flashes = [0, 1, 2].map(() => {
 let fi = 0;
 export function flash(x, y, z, color, power = 60) {
   const l = flashes[fi++ % 3];
-  l.position.set(x, y, z);
+  l.position.set(x, lift(x, y, z), z);
   l.color.set(color);
   l.intensity = Math.min(16, power * 0.13);
 }
@@ -127,6 +126,20 @@ export function damage(e, n, o = {}) {
   P.hero.onDamage?.(e, n);
   if (e.hp <= 0) die(e);
 }
+/* Whose hit is it? Normally the move the hero is making. A shot lands later, so it keeps the move that fired it,
+   and charms, echoes and returned shots belong to no move: they cannot Sever or use up a riposte. */
+let from = null;
+const by = (move, f) => {
+  const k = from;
+  from = move;
+  try {
+    return f();
+  } finally {
+    from = k;
+  }
+};
+const NONE = { st: 'auto', act: null };
+export const auto = (f) => by(NONE, f);
 // Returns false if a raised shield stopped it.
 export function hit(e, n, dir, o = {}) {
   if (e.dead || e.st === 'spawn') return false;
@@ -161,20 +174,21 @@ export function hit(e, n, dir, o = {}) {
     num(e.pos.x, 2.6, e.pos.z, 'Guard broken', '#ffd97a', 22);
     stun(e, 1.9);
   }
+  const move = from || P;
   if (
     e.broke > 0 &&
     !o.dot &&
     !e.sevd &&
-    (P.st === 'light' || P.st === 'heavy' || G.t - (P.lhT || -9) < 0.6)
+    (move.st === 'light' || move.st === 'heavy' || (!from && G.t - (P.lhT || -9) < 0.6))
   )
     sever(e, dir);
-  if (P.rip > 0 && P.act) {
-    P.ripA = P.act;
+  if (P.rip > 0 && move.act) {
+    P.ripA = move.act;
     P.rip = 0;
     num(P.pos.x, 2.7, P.pos.z, 'Riposte!', '#ffd35a', 28);
     ringFx(P.pos.x, P.pos.z, 2.4, 0xffd35a, 0.35);
   }
-  if (P.act && P.ripA === P.act) n *= 2;
+  if (move.act && P.ripA === move.act) n *= 2;
   sparks(10, e.pos.x, 1.1 * e.f.s, e.pos.z, o.color || TEAL, { dir, cone: 0.7, spd: 11 });
   sparks(4, e.pos.x, 1.1 * e.f.s, e.pos.z, 0xffffff, { dir, cone: 0.5, spd: 7 });
   sfx.hit();
@@ -190,7 +204,7 @@ export function hit(e, n, dir, o = {}) {
   react(e.f, dir, (o.heavy || o.stun ? 1.4 : 0.8) * (e.boss ? 0.4 : 1) * (bonk ? 1.6 : 1));
   chip(
     e,
-    (o.heavy ? 22 : P.st === 'special' ? 12 : 3) *
+    (o.heavy ? (e.heavyPost ?? 22) : move.st === 'special' ? 12 : (e.lightPost ?? 3)) *
       (e.guard && Math.abs(angd(e.yaw, dir + Math.PI)) >= 1.15 ? 2.2 : 1),
   );
   if (o.stun && !e.boss) stun(e, o.stun * (P.mstun || 1));
@@ -203,6 +217,7 @@ export function hit(e, n, dir, o = {}) {
 }
 // Swing test: damages foes in sight, breaks jars, cuts grass, throws debris
 export function sweep(shape, yaw, fn, at = P.pos) {
+  dev.shape?.(shape, at.x, at.z, yaw, 'hero');
   let n = 0;
   for (const e of foes())
     if (inside(shape, at.x, at.z, yaw, e.pos, e.r) && los(at, e.pos)) {
@@ -220,8 +235,8 @@ export function sweep(shape, yaw, fn, at = P.pos) {
       d.body.applyImpulse({ x: Math.sin(yaw) * 5 * m, y: 2 * m, z: Math.cos(yaw) * 5 * m }, true);
   }
   if (n) {
-    hitstop(0.035);
-    shake(0.12);
+    hitstop(TUNE.hitstop);
+    shake(TUNE.shake);
   }
   return n;
 }
@@ -232,6 +247,7 @@ export function burst(x, z, r, n, color, o = {}) {
   flash(x, 1.6, z, color, 90);
   blast(x, z, r, 8);
   mow(x, z, r * 0.8);
+  bus.emit('burst', x, z, r);
   shake(0.3);
   sfx.boom(1);
   for (const e of near(x, z, r))
@@ -249,22 +265,39 @@ const ball = new THREE.IcosahedronGeometry(1, 1),
 const getBallMat = (c) =>
   ballMat[c] ||
   (ballMat[c] = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6) }));
+// Carries a shot over ledges and ramps: up at once, so it never sinks into the ground, and down smoothly
+export const ride = (q) => {
+  let g = groundAt(q.x, q.z);
+  return (dt) => {
+    const k = groundAt(q.x, q.z),
+      n =
+        k > g
+          ? Math.max(k - 0.4, g + (k - g) * Math.min(1, 20 * dt))
+          : g + (k - g) * Math.min(1, 9 * dt);
+    q.y += n - g;
+    g = n;
+  };
+};
 /* Player projectile. o: x,z,yaw,v,life,r,dmg,color,size,mesh,pierce,home,bounce,hit(e),end(pos,why),opts */
 export function shoot(o) {
   const m = o.mesh || new THREE.Mesh(ball, getBallMat(o.color));
   if (!o.mesh) m.scale.setScalar(o.size || 0.16);
   const q = m.position;
-  q.set(o.x + Math.sin(o.yaw) * 0.6, o.y || 1.05, o.z + Math.cos(o.yaw) * 0.6);
+  q.set(o.x + Math.sin(o.yaw) * 0.6, 0, o.z + Math.cos(o.yaw) * 0.6);
   m.rotation.set(0, o.yaw, 0);
   scene.add(m);
   let t = 0,
     yaw = o.yaw,
-    done = null;
-  const seen = new Set();
+    done = null,
+    bounce = o.bounce || 0;
+  const seen = new Set(),
+    move = from || { st: P.st, act: P.act };
   if (solid(q.x, q.z)) {
     q.x = o.x;
     q.z = o.z;
   }
+  q.y = groundAt(q.x, q.z) + (o.y || 1.05);
+  const follow = ride(q);
   L.haz.push({
     end() {
       if (!o.keep || !done) m.removeFromParent();
@@ -294,22 +327,27 @@ export function shoot(o) {
         if (solid(q.x, q.z)) {
           q.x -= Math.sin(yaw) * s;
           q.z -= Math.cos(yaw) * s;
-          const p = props.find((p) => p.pillar && dist(p, q) < p.r + 0.6);
           done = 'wall';
           break;
         }
         const j = props.find((p) => !p.pillar && dist(p, q) < p.r + 0.2);
         if (j) {
           breakProp(j, { x: Math.sin(yaw), z: Math.cos(yaw) });
-          if (!o.pierce) done = 'jar';
+          if (!o.pierce) {
+            done = 'jar';
+            break;
+          }
         }
         for (const e of foes())
           if (!seen.has(e) && dist(e.pos, q) < e.r + (o.r || 0.25)) {
             seen.add(e);
-            const ok = o.opts?.silent ? true : hit(e, o.dmg, yaw, { color: o.color, ...o.opts });
-            o.hit?.(e, ok);
+            const ok = by(move, () => {
+              const r = o.opts?.silent ? true : hit(e, o.dmg, yaw, { color: o.color, ...o.opts });
+              o.hit?.(e, r);
+              return r;
+            });
             if (!o.pierce || !ok) {
-              if (o.bounce-- > 0) {
+              if (bounce-- > 0) {
                 const nx = foes()
                   .filter((x) => !seen.has(x) && dist(x.pos, q) < 9 && los(q, x.pos))
                   .sort((a, b) => dist(a.pos, q) - dist(b.pos, q))[0];
@@ -325,6 +363,7 @@ export function shoot(o) {
             }
           }
       }
+      follow(dt);
       if (o.trail !== false)
         puff(1, q.x, q.y, q.z, o.color, {
           spd: 0.3,
@@ -335,7 +374,7 @@ export function shoot(o) {
         });
       if (t > o.life) done = done || 'far';
       if (done) {
-        o.end?.(q, done, m, yaw);
+        by(move, () => o.end?.(q, done, m, yaw));
         if (!o.mesh) sparks(6, q.x, q.y, q.z, o.color, { spd: 6 });
       }
       return !!done;
@@ -345,8 +384,10 @@ export function shoot(o) {
 // Flies out, turns, and cuts again on the way back to the player
 export function boomerang(m, { dmg, color, yaw = P.yaw, r = 0.7, v = 26, time = 0.55 }) {
   const q = m.position;
-  q.set(P.pos.x, 1, P.pos.z);
+  q.set(P.pos.x, groundAt(P.pos.x, P.pos.z) + 1, P.pos.z);
   scene.add(m);
+  const follow = ride(q),
+    move = from || { st: P.st, act: P.act };
   let t = 0,
     out = true,
     seen = new Set();
@@ -367,11 +408,12 @@ export function boomerang(m, { dmg, color, yaw = P.yaw, r = 0.7, v = 26, time = 
       }
       q.x += Math.sin(y) * s * dt;
       q.z += Math.cos(y) * s * dt;
-      puff(1, q.x, 1, q.z, color, { size: 0.4, life: 0.2, spd: 0.2 });
+      follow(dt);
+      puff(1, q.x, q.y, q.z, color, { size: 0.4, life: 0.2, spd: 0.2 });
       for (const e of foes())
         if (!seen.has(e) && dist(e.pos, q) < e.r + r) {
           seen.add(e);
-          hit(e, dmg, y, { color, kb: 3 });
+          by(move, () => hit(e, dmg, y, { color, kb: 3 }));
         }
       return (!out && dist(q, P.pos) < 0.8) || t > 3;
     },
@@ -407,13 +449,71 @@ const QUIPS = [
   'Wait, timeout!',
   'Not in the contract',
 ];
+/* Unique base score per enemy type; scaled by enemy level (Lv) & Flawless streak */
+const ENEMY_SCORE = {
+  bat: 75,
+  toad: 85,
+  grunt: 100,
+  hound: 110,
+  spider: 115,
+  boar: 130,
+  thistle: 140,
+  gourd: 145,
+  archer: 150,
+  spear: 155,
+  bomber: 170,
+  caster: 185,
+  hexer: 195,
+  stalker: 210,
+  shield: 220,
+  duelist: 240,
+  bear: 280,
+  brute: 300,
+  warden: 340,
+  knight: 360,
+  witch: 400,
+};
+export function enemyLevel(e) {
+  return Math.max(
+    1,
+    e.lv || (G.round || 1) + (e.elite ? 2 : 0) + (e.boss ? 4 : 0) + (G.diff === 2 ? 1 : 0),
+  );
+}
+export function enemyScore(e) {
+  const lv = enemyLevel(e);
+  const base = e.boss
+    ? 1600 + (ENEMY_SCORE[e.type] || 400)
+    : ENEMY_SCORE[e.type] || 120 * Math.max(1, e.cost || 1);
+  const eliteMul = e.elite && !e.boss ? 1.8 : 1;
+  const lvMul = 1 + (lv - 1) * 0.2;
+  const flawMul = 1 + Math.min(2, Math.floor((G.flawless || 0) / 5) * 0.25);
+  return { lv, pts: Math.round(base * eliteMul * lvMul * flawMul) };
+}
 export function die(e) {
   if (e.dead) return;
   e.dead = true;
   G.kills++;
+  G.flawless = (G.flawless || 0) + 1;
+  if (G.flawless > (G.bestFlawless || 0)) G.bestFlawless = G.flawless;
+  if (!G.duel) {
+    const { lv, pts } = enemyScore(e);
+    G.score = (G.score || 0) + pts;
+    num(
+      e.pos.x,
+      2.25 * e.f.s,
+      e.pos.z,
+      `+${pts}  Lv.${lv}`,
+      e.boss ? '#ffd43b' : e.elite ? '#ff6b81' : '#5ef2ff',
+      e.boss ? 26 : e.elite ? 22 : 19,
+    );
+  }
   P.streak = (P.streak || 0) + 1;
   P.streakT = 4.5;
-  {
+  if (G.flawless >= 5 && G.flawless % 5 === 0) {
+    num(P.pos.x, 3.35, P.pos.z, `FLAWLESS ×${G.flawless}`, '#ffd43b', 25);
+  }
+  if (!G.duel) {
+    // the duel pays its own XP and coins (duel/duel.js)
     const a = gainAura(
       (e.boss ? 150 + G.round * 20 : 2 + 5 * (e.cost || 1)) *
         (1 + 0.05 * (G.round - 1)) *
@@ -443,7 +543,9 @@ export function die(e) {
     (e.sevd ? 1.6 : 0) +
     (e.pos.y > 0.4 || e.body.translation().y > e.off + 0.4 ? 1.2 : 0) +
     (has('drama') ? 1 : 0); // Sever, a launch or Drama throw the body harder
-  if (
+  if (e.f.fall?.(Math.atan2(d.x, d.z))) {
+    // a puppet has its own way of dying (animation/puppet.js)
+  } else if (
     e.boss ||
     !ragdoll(e.f, { dir: Math.atan2(d.x, d.z), power: 1 + big + Math.min(1.2, e.kn.length() / 10) })
   ) {
@@ -471,7 +573,6 @@ export function die(e) {
   foeDied(e);
   puff(26, e.pos.x, 1, e.pos.z, 0xe8d9b0, { spd: 4, up: 4, size: 1, power: 0.6 });
   sparks(18, e.pos.x, 1.1, e.pos.z, 0xffd9a0, { spd: 10 });
-  if (Math.random() < (e.elite ? 0.8 : 0.13)) drops.soul(e.pos.x, e.pos.z, e.elite ? 16 : 8);
   emit('kill', e);
   P.hero.onKill?.(e);
   omen(e);
@@ -493,8 +594,6 @@ export function die(e) {
     flash(e.pos.x, 2, e.pos.z, 0xffffff, 300);
     for (const h of L.haz) h.end();
     L.haz.length = 0;
-    drops.soul(e.pos.x - 1, e.pos.z, 30);
-    drops.soul(e.pos.x + 1, e.pos.z, 30);
   }
 }
 drops.soul = (x, z, n) => {

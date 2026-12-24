@@ -1,5 +1,5 @@
 // Isolde: slow, unstoppable swings, and damage she can choose to owe
-import { rnd, yawTo } from '../core/core.js';
+import { rnd } from '../core/core.js';
 import { SW } from '../animation/models.js';
 import { puff, sparks, arcFx, ringFx, sfx } from '../effects/fx.js';
 import { G, P, has, shake, later } from '../core/state.js';
@@ -31,7 +31,7 @@ export default {
       'Sends a cutting arc of light straight ahead through everything.',
     ],
   },
-  stats: { vig: 14, end: 11, str: 14, dex: 8, int: 8, arc: 9 },
+  stats: { vig: 14, end: 11, str: 14, dex: 8, arc: 9 },
   grades: { str: 'B', vig: 'E' },
   cost: { light: 15, heavy: 30, special: 0 },
   badge: {

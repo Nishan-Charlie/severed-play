@@ -40,19 +40,28 @@ function cloth(f) {
   if (f.cape || f.quad || f.wing) return c;
   const s = HERO_SCARF[f.n];
   if (s) {
+    const [ny, nz] = f.neck || [0.58, -0.17]; // the back of the neck, in the pelvis's space
     c.push(
-      ['torso', [0.07, 0.58, -0.17], 7, 0.95, 0.13, s, 1.15],
-      ['torso', [-0.06, 0.56, -0.16], 6, 0.7, 0.11, s, 1],
+      ['torso', [0.07, ny, nz], 7, 0.95, 0.13, s, 1.15],
+      ['torso', [-0.06, ny - 0.02, nz + 0.01], 6, 0.7, 0.11, s, 1],
     );
+    // Ren's obi: two short sash tails at the knot on his hip, light enough to flutter
+    if (f.n === 'ren' && f.torso)
+      c.push(
+        ['hips', [0.12, 0.1, 0.115], 5, 0.42, 0.07, s, 1.4],
+        ['hips', [0.07, 0.1, 0.13], 4, 0.32, 0.056, s, 1.3],
+      );
   } else if (RAGGED.has(f.n)) {
     c.push(['torso', [0, 0.08, -0.24], 6, 0.75, 0.26, '#2a2228', 0.9]);
     if (f.n !== 'brute' && f.n !== 'warden')
       c.push(['torso', [0.14, 0.04, -0.2], 5, 0.55, 0.12, '#3b2a2a', 0.8]);
   }
   return c.map(([at, off, n, len, w, col, fl]) =>
-    at === 'torso' && f.chest
-      ? strip(f.chest, [off[0], off[1] - 0.15, off[2]], n, len * f.s, w, col, fl, !!s)
-      : strip(f[at], off, n, len * f.s, w, col, fl, !!s),
+    at === 'hips'
+      ? strip(f.torso, off, n, len * f.s, w, col, fl, true)
+      : at === 'torso' && f.chest
+        ? strip(f.chest, [off[0], off[1] - (f.sp0 ?? 0.15), off[2]], n, len * f.s, w, col, fl, !!s)
+        : strip(f[at], off, n, len * f.s, w, col, fl, !!s),
   );
 } // a jointed spine: hang it from the chest (15 cm above the pelvis pivot)
 function strip(at, off, n, len, w, col, fl, shadow) {
@@ -77,11 +86,26 @@ function strip(at, off, n, len, w, col, fl, shadow) {
   m.castShadow = shadow; // only heroes' scarves cast shadows: a crowd of rags would double their draw calls
   m.frustumCulled = false;
   scene.add(m);
-  return { at, off, n, L, w, fl, pts, old, m, P };
+  return { at, off, n, L, w, fl, pts, old, m, P, hp: null, ap: a.clone() };
 }
 function stepStrip(s, f, dt) {
   const { pts, old, n, L } = s;
   const a = s.at.localToWorld(tv.set(...s.off));
+  // the swing of the weapon hand, less the body's own travel, flicks the cloth after it: every cut makes the scarf snap
+  let hx = 0,
+    hy = 0,
+    hz = 0;
+  if (f.hand && dt > 0) {
+    const h = f.hand.getWorldPosition(R);
+    if (s.hp && h.distanceToSquared(s.hp) < 1) {
+      // (a jump of a metre or more is a teleport or respawn, not a swing)
+      hx = (h.x - s.hp.x - (a.x - s.ap.x)) * 0.1;
+      hy = (h.y - s.hp.y - (a.y - s.ap.y)) * 0.05;
+      hz = (h.z - s.hp.z - (a.z - s.ap.z)) * 0.1;
+    } else if (!s.hp) s.hp = h.clone();
+    s.hp.copy(h);
+  }
+  s.ap.copy(a);
   pts[0].copy(a);
   old[0].copy(a);
   const k = dt * dt,
@@ -95,9 +119,10 @@ function stepStrip(s, f, dt) {
       vy = (p.y - o.y) * 0.93,
       vz = (p.z - o.z) * 0.93;
     o.copy(p);
-    p.x += vx + (wx + fl * air.z * 0.4) * k * 12;
-    p.y += vy + GRAV * k * 12;
-    p.z += vz + (wz - fl * air.x * 0.4) * k * 12;
+    const t = i / (n - 1);
+    p.x += vx + (wx + fl * air.z * 0.4) * k * 12 + hx * t;
+    p.y += vy + GRAV * k * 12 + hy * t;
+    p.z += vz + (wz - fl * air.x * 0.4) * k * 12 + hz * t;
     if (p.y < 0.04) p.y = 0.04;
   }
   for (let it = 0; it < 3; it++)
@@ -227,7 +252,7 @@ function stepTrail(t, f, dt) {
     return;
   }
   const tip = f.hand.localToWorld(tv.copy(r)),
-    base = f.hand.localToWorld(tw.copy(r).multiplyScalar(0.4)),
+    base = f.hand.localToWorld(tw.copy(r).multiplyScalar(f.trailC === undefined ? 0.4 : 0.8)), // the hero's is a thin edge: his slashes have shapes of their own (slashLooks.js)
     v = tip.distanceTo(t.last) / Math.max(dt, 1e-3);
   t.last.copy(tip);
   for (const q of t.s) q.a -= dt * 6;
@@ -241,7 +266,10 @@ function stepTrail(t, f, dt) {
   const { P, C } = t;
   for (let i = 0; i < TN; i++) {
     const q = t.s[Math.min(i, t.s.length - 1)],
-      k = i < t.s.length ? Math.max(0, q.a) * (1 - i / TN) * 0.9 : 0;
+      k =
+        i < t.s.length
+          ? Math.max(0, q.a) * (1 - i / TN) * (f.trailC === undefined ? 0.9 : 0.55)
+          : 0;
     P[i * 6] = q.b.x;
     P[i * 6 + 1] = q.b.y;
     P[i * 6 + 2] = q.b.z;
@@ -267,8 +295,8 @@ export function animate(f, dt) {
   if (!f.g.visible || !f.g.parent) return;
   f.g.updateMatrixWorld(true);
   for (const s of f.life.cloth) {
-    s.m.visible = true;
-    stepStrip(s, f, dt);
+    s.m.visible = !f.sk; // a Blender-made hero has its own scarf and sash bones
+    if (!f.sk) stepStrip(s, f, dt);
   }
   if (f.life.trail) stepTrail(f.life.trail, f, dt);
 }

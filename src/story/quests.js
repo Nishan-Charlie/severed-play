@@ -314,6 +314,7 @@ export function gift(id) {
 }
 /* ── events from the rest of the game ── */
 export function ev(k, d) {
+  if (G.duel) return; // the test modes never count towards a commission
   switch (k) {
     case 'parry':
       bump('parry15');

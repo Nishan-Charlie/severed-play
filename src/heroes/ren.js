@@ -1,8 +1,8 @@
 // Ren: cuts leave marks, sheathing detonates them
-import { rnd, TAU, V, dist, yawTo, TEAL } from '../core/core.js';
+import { rnd, TAU, dist, yawTo, TEAL } from '../core/core.js';
 import { SW } from '../animation/models.js';
-import { puff, sparks, arcFx, cutFx, ringFx, sfx } from '../effects/fx.js';
-import { G, P, L, has, later, shake, hitstop, slowmo } from '../core/state.js';
+import { puff, sparks, arcFx, cutFx, lanceFx, ringFx, sfx } from '../effects/fx.js';
+import { P, L, has, later, shake, hitstop, slowmo } from '../core/state.js';
 import {
   hit,
   damage,
@@ -12,13 +12,16 @@ import {
   shoot,
   thrown,
   bolt,
-  burst,
   flash,
   heal,
 } from '../combat/combat.js';
 import { blast, props, breakProp, mow, los } from '../world/world.js';
 import { num } from '../ui/ui.js';
+import { shotMesh } from '../animation/projectiles.js';
 import { stun } from '../enemies/enemies.js';
+import { dev } from '../core/dev.js';
+import { REN } from './renTune.js';
+import { FLOW, flowing } from '../player/flow.js';
 export function wound(e, n, m, dir, o) {
   if (hit(e, n, dir, o) && !e.dead)
     e.marks = Math.min(e.boss ? 26 : 14, (e.marks || 0) + m * (has('hunger') ? 2 : 1));
@@ -67,7 +70,7 @@ export function detonate() {
       puff(40, x, 1, z, 0xdff4ff, { spd: 7, up: 3, size: 1.6, power: 0.5 });
       for (const o of near(x, z, 4)) if (o !== e) damage(o, n * 5, { big: 1 });
     }
-    damage(e, 11 * n * (1 + 0.06 * (n - 1)), { big: 1 });
+    damage(e, REN.burstDmg * n * (1 + 0.06 * (n - 1)), { big: 1 });
   }
   for (const [o, n] of add) if (!o.dead) o.marks = (o.marks || 0) + n;
   if (has('thirst')) heal(total * 0.8);
@@ -94,7 +97,7 @@ export default {
       'Hooks an enemy, marks it and drags it to you. Heavy foes pull you to them.',
     ],
   },
-  stats: { vig: 10, end: 12, str: 9, dex: 14, int: 8, arc: 11 },
+  stats: { vig: 10, end: 12, str: 9, dex: 14, arc: 11 },
   grades: { dex: 'B', arc: 'D' },
   cost: { light: 11, heavy: 26, special: 0 },
   badge: { special: () => foes().reduce((s, e) => s + (e.marks || 0), 0) },
@@ -143,25 +146,36 @@ export default {
       s = last ? SW.v : SW[c ? 'b' : 'h'];
     sfx.cut();
     return {
-      dur: last ? 0.42 : 0.3,
-      at: [0.08],
-      cancel: 0.2,
-      arm: (t) => s[t < 0.08 ? 0 : 1],
+      dur: last ? REN.endTime : REN.cutTime,
+      at: [REN.cutHit],
+      cancel: last && flowing() ? FLOW.third : REN.cutCancel,
+      arm: (t) => s[t < REN.cutHit ? 0 : 1],
       k: 38,
       mv: 0.25,
-      lunge: (t) => (t < 0.14 ? 6 : 1),
+      lunge: (t) => (t < REN.cutHit + 0.06 ? REN.cutLunge : 1),
       fn() {
-        const r = last ? 3.6 : 3.1,
-          a = last ? 1.7 : 2.3;
-        arcFx(P.pos.x, 1.1, P.pos.z, P.yaw, r, a, TEAL, {
-          flip: c === 1 ? 1 : -1,
-          tilt: last ? 0.5 : rnd(-0.18, 0.18),
+        const r = last ? REN.endReach : REN.cutReach,
+          a = last ? REN.endArc : REN.cutArc,
+          // facing left, a tilt that rises to the right lies along the camera's line of sight: mirror the finisher
+          side = Math.sin(P.yaw) < 0 ? -1 : 1;
+        arcFx(P.pos.x, last ? 1.9 : 1.1, P.pos.z, P.yaw, r, a, TEAL, {
+          flip: c === 1 ? 1 : last ? -side : -1,
+          // a thin cut falling one way, an inked one rising the other, then a steep heavy stroke
+          tilt: last ? 0.7 * side : c ? 0.38 : -0.32,
+          look: last ? 'reaper' : c ? 'brush' : 'razor',
+          life: last ? 0.32 : 0.24,
           follow: P.pos,
         });
-        sweep({ shape: 'arc', r, a }, P.yaw, (e) => wound(e, last ? 7 : 4, last ? 2 : 1, P.yaw));
+        sweep({ shape: 'arc', r, a }, P.yaw, (e) =>
+          wound(e, last ? REN.endDmg : REN.cutDmg, last ? 2 : 1, P.yaw),
+        );
         if (last && has('echo'))
           later(0.45, () => {
-            arcFx(P.pos.x, 1.4, P.pos.z, P.yaw, 3.8, 2.2, 0xc9fff8, { tilt: -0.4, follow: P.pos });
+            arcFx(P.pos.x, 1.4, P.pos.z, P.yaw, 3.8, 2.2, 0xc9fff8, {
+              tilt: Math.sin(P.yaw) < 0 ? -0.85 : 0.85, // mirrored for the same reason
+              look: 'brush',
+              follow: P.pos,
+            });
             sfx.cut();
             sweep({ shape: 'arc', r: 3.8, a: 2.2 }, P.yaw, (e) => wound(e, 6, 2, P.yaw));
           });
@@ -175,7 +189,7 @@ export default {
             r: 1.2,
             dmg: 5,
             color: TEAL,
-            size: 0.4,
+            mesh: shotMesh('windblade', 1.2),
             pierce: 1,
             hit: (e, ok) => {
               if (ok) e.marks = Math.min(14, (e.marks || 0) + 1);
@@ -185,18 +199,19 @@ export default {
     };
   },
   heavy() {
-    const D = 0.19 * (has('shadow') ? 1.45 : 1),
+    const D = REN.dashTime * (has('shadow') ? 1.45 : 1),
+      T0 = REN.dashWind,
       y = P.yaw;
     let from;
     return {
-      dur: 0.33 + D,
-      at: [0.13, 0.13 + D],
-      arm: (t) => SW.h[t < 0.13 ? 0 : 1],
+      dur: T0 + 0.2 + D,
+      at: [T0, T0 + D],
+      arm: (t) => SW.h[t < T0 ? 0 : 1],
       k: 40,
       lean: 0.5,
       thru: 1,
       mv: 0,
-      lunge: (t) => (t > 0.13 && t < 0.13 + D ? 33 : 0),
+      lunge: (t) => (t > T0 && t < T0 + D ? REN.dashSpeed : 0),
       fn(i) {
         if (!i) {
           sfx.dash();
@@ -204,27 +219,31 @@ export default {
           P.inv = Math.max(P.inv, D);
           shake(0.15);
         } else {
-          cutFx(
+          lanceFx(
             (from.x + P.pos.x) / 2,
             1.05,
             (from.z + P.pos.z) / 2,
+            y,
             dist(from, P.pos) + 0.5,
             TEAL,
-            y,
-            0,
-            0.32,
+            { width: 1.7, life: 0.36, dash: true },
           );
         }
       },
       step() {
-        if (P.t < 0.13 || P.t > 0.13 + D) return;
+        if (P.t < T0 || P.t > T0 + D) return;
+        dev.shape?.({ shape: 'circle', r: REN.dashReach }, P.pos.x, P.pos.z, 0, 'hero');
         puff(3, P.pos.x, 1, P.pos.z, TEAL, { spd: 0.6, size: 0.8, life: 0.4, spread: 0.4 });
         mow(P.pos.x, P.pos.z, 1);
         for (const e of foes())
-          if (!P.hits.has(e) && dist(e.pos, P.pos) < e.r + 1.35 && los(P.pos, e.pos)) {
+          if (!P.hits.has(e) && dist(e.pos, P.pos) < e.r + REN.dashReach && los(P.pos, e.pos)) {
             P.hits.add(e);
-            wound(e, 9, has('shadow') ? 3 : 2, y, { heavy: 1 });
-            cutFx(e.pos.x, 1.2, e.pos.z, 3.4, TEAL, y + rnd(-0.5, 0.5), rnd(-0.5, 0.5));
+            wound(e, REN.dashDmg, has('shadow') ? 3 : 2, y, { heavy: 1 });
+            lanceFx(e.pos.x, 1.2, e.pos.z, y + rnd(-0.5, 0.5), 3.4, TEAL, {
+              width: 0.8,
+              tilt: rnd(-0.5, 0.5),
+              dash: true,
+            });
             hitstop(0.03);
           }
         for (const q of [...props]) if (!q.pillar && dist(q, P.pos) < 1.1) breakProp(q, P.dir);
@@ -232,7 +251,7 @@ export default {
     };
   },
   special() {
-    const D = 0.72 * (has('quick') ? 0.6 : 1);
+    const D = REN.burstTime * (has('quick') ? 0.6 : 1);
     sfx.click();
     if (has('pull'))
       for (const e of foes())
@@ -285,9 +304,9 @@ export default {
           x: from.x,
           z: from.z,
           yaw: P.yaw,
-          v: 34,
-          life: 0.38,
-          dmg: 10,
+          v: REN.kunaiSpeed,
+          life: REN.kunaiLife,
+          dmg: REN.kunaiDmg,
           r: 0.4,
           color: TEAL,
           mesh: thrown('kunai', 1.3),

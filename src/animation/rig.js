@@ -5,17 +5,15 @@
    API
    Springs. Every spring is closed form, so it is frame-rate independent and stable at any dt.
      halfLife is the time to cover half the remaining distance.
-     S1(x)/S3(v)/SQ(q)                     make a state: {x,v} / {x:Vector3,v:Vector3} / {q:Quaternion,v:Vector3}
+     S1(x)/S3(v)                           make a state: {x,v} / {x:Vector3,v:Vector3}
      spring1(s,goal,halfLife,dt)           critically damped scalar, never overshoots; returns s.x
      bouncy1(s,goal,freq,zeta,dt)          under-damped scalar (zeta<1 overshoots and settles); freq in Hz; returns s.x
      spring3(s,goal,halfLife,dt)           critically damped Vector3; returns s.x
-     springQuat(s,goal,halfLife,dt)        critically damped rotation; returns s.q
      kick1(s,v)                            add velocity to a scalar spring (impulses ride on top of whatever it is chasing)
    IK
      ik2(l1,l2,d)                          law of cosines for a two-bone chain: {a: upper bone's angle off the root-to-target line, b: middle-joint bend}
      legIK(out,l1,l2,x,y,z)                fast solver for a leg pivot hanging along -y with rotation order 'ZXY' and a knee bending about x.
                                            (x,y,z) is root-to-end in the hip's parent space; fills out.roll, out.pitch, out.knee (knee>=0 bends backward)
-     twoBoneIK(upper,lower,end,target,pole,w=1)   general Object3D chain solved in world space; pole picks the bend plane
    Look
      lookAt(s,yaw,pitch,o,dt)              clamps to o.maxYaw/o.maxPitch and springs (o.halfLife); s={yaw:S1(),pitch:S1()}; returns s
    Gait (2, 4, 6... legs, or none)
@@ -50,8 +48,7 @@ const LN2 = Math.LN2,
   frac = (x) => x - Math.floor(x);
 export const hl2d = (h) => (4 * LN2) / (h + EPS);
 export const S1 = (x = 0) => ({ x, v: 0 }),
-  S3 = (v) => ({ x: v ? v.clone() : new THREE.Vector3(), v: new THREE.Vector3() }),
-  SQ = (q) => ({ q: q ? q.clone() : new THREE.Quaternion(), v: new THREE.Vector3() });
+  S3 = (v) => ({ x: v ? v.clone() : new THREE.Vector3(), v: new THREE.Vector3() });
 export function spring1(s, goal, h, dt) {
   const y = hl2d(h) / 2,
     j0 = s.x - goal,
@@ -81,9 +78,7 @@ export const kick1 = (s, v) => {
   s.v += v;
 };
 const _a = new THREE.Vector3(),
-  _b = new THREE.Vector3(),
-  _q = new THREE.Quaternion(),
-  _q2 = new THREE.Quaternion();
+  _b = new THREE.Vector3();
 export function spring3(s, goal, h, dt) {
   const y = hl2d(h) / 2,
     e = Math.exp(-y * dt);
@@ -92,32 +87,6 @@ export function spring3(s, goal, h, dt) {
   s.x.copy(_a).addScaledVector(_b, dt).multiplyScalar(e).add(goal);
   s.v.addScaledVector(_b, -y * dt).multiplyScalar(e);
   return s.x;
-}
-// rotation as a scaled axis (log map) relative to the goal, sprung like a vector
-function qlog(q, out) {
-  const w = clamp(q.w, -1, 1),
-    s = Math.sqrt(Math.max(0, 1 - w * w));
-  if (s < 1e-6) return out.set(q.x, q.y, q.z).multiplyScalar(2);
-  const a = (2 * Math.acos(w)) / s;
-  return out.set(q.x * a, q.y * a, q.z * a);
-}
-function qexp(v, out) {
-  const h = v.length() / 2;
-  if (h < 1e-6) return out.set(v.x / 2, v.y / 2, v.z / 2, 1).normalize();
-  const s = Math.sin(h) / (h * 2);
-  return out.set(v.x * s, v.y * s, v.z * s, Math.cos(h));
-}
-export function springQuat(s, goal, h, dt) {
-  const y = hl2d(h) / 2,
-    e = Math.exp(-y * dt);
-  _q.copy(goal).invert().premultiply(s.q);
-  if (_q.w < 0) _q.set(-_q.x, -_q.y, -_q.z, -_q.w);
-  qlog(_q, _a); // shortest way round
-  _b.copy(s.v).addScaledVector(_a, y);
-  _a.addScaledVector(_b, dt).multiplyScalar(e);
-  s.v.addScaledVector(_b, -y * dt).multiplyScalar(e);
-  s.q.copy(goal).multiply(qexp(_a, _q2));
-  return s.q;
 }
 
 /* ---- IK ---- */
@@ -139,55 +108,6 @@ export function legIK(out, l1, l2, x, y, z) {
   out.knee = IK.b;
   out.reach = d / (l1 + l2);
   return out;
-}
-// general two-bone solve in world space (after the "simple two-joint IK" construction): open/close the middle joint to the
-// right distance in the plane chosen by the pole, then swing the whole chain onto the target. w blends from the current pose.
-const V3 = () => new THREE.Vector3(),
-  Q4 = () => new THREE.Quaternion(),
-  T = [V3(), V3(), V3(), V3(), V3(), V3(), V3(), V3(), V3()],
-  TQ = [Q4(), Q4(), Q4(), Q4(), Q4(), Q4()];
-function rotWorld(o, q, w) {
-  const [cw, want, pw] = TQ;
-  o.getWorldQuaternion(cw);
-  want.copy(q).multiply(cw);
-  if (w < 1) want.slerpQuaternions(cw, want, w);
-  if (o.parent) o.parent.getWorldQuaternion(pw);
-  else pw.identity();
-  o.quaternion.copy(pw.invert().multiply(want));
-}
-export function twoBoneIK(upper, lower, end, target, pole, w = 1) {
-  upper.updateWorldMatrix(true, true);
-  const [a, b, c, t, ac, ab, ba, bc, at] = T;
-  upper.getWorldPosition(a);
-  lower.getWorldPosition(b);
-  end.getWorldPosition(c);
-  t.copy(target);
-  const lab = a.distanceTo(b),
-    lcb = b.distanceTo(c),
-    lat = clamp(a.distanceTo(t), 1e-4, lab + lcb - 1e-4);
-  ac.subVectors(c, a).normalize();
-  ab.subVectors(b, a).normalize();
-  ba.subVectors(a, b).normalize();
-  bc.subVectors(c, b).normalize();
-  at.subVectors(t, a).normalize();
-  const ac_ab0 = Math.acos(clamp(ac.dot(ab), -1, 1)),
-    ba_bc0 = Math.acos(clamp(ba.dot(bc), -1, 1)),
-    ac_at0 = Math.acos(clamp(ac.dot(at), -1, 1));
-  const ac_ab1 = Math.acos(clamp((lcb * lcb - lab * lab - lat * lat) / (-2 * lab * lat), -1, 1)),
-    ba_bc1 = Math.acos(clamp((lat * lat - lab * lab - lcb * lcb) / (-2 * lab * lcb), -1, 1));
-  const ax0 = _a.crossVectors(ac, pole ? ba.subVectors(pole, a) : ab),
-    ax1 = _b.crossVectors(ac, at);
-  if (ax0.lengthSq() < 1e-10) return;
-  ax0.normalize();
-  if (ax1.lengthSq() < 1e-10) ax1.copy(ax0);
-  else ax1.normalize();
-  const [, , , r0, r1, r2] = TQ;
-  r0.setFromAxisAngle(ax0, ac_ab1 - ac_ab0);
-  r1.setFromAxisAngle(ax0, ba_bc1 - ba_bc0);
-  r2.setFromAxisAngle(ax1, ac_at0);
-  rotWorld(lower, r1, w);
-  rotWorld(upper, r2.multiply(r0), w);
-  upper.updateWorldMatrix(false, true);
 }
 
 /* ---- look ---- */
@@ -233,6 +153,7 @@ export class Gait {
       T: 0.2,
       cyc: -1,
       t: 0,
+      gy: 0,
     }));
     this.feet = legs.map(() => ({ x: 0, y: 0, z: 0, planted: true, u: 0, s: -1 }));
     this.q = legs.map(() => 0);
@@ -251,6 +172,9 @@ export class Gait {
     this.reach = o.reach ?? 0.55;
     this.tol = o.tol ?? 0.09;
     this.onStep = null;
+    // o.ground(x,z): world height under a point. With it planted feet stand on it (steps, ledges, ramps) and a swing
+    // carries the foot from one height to the next, clearing the edge on the way up; without it the ground is y 0
+    this.ground = o.ground || null;
   }
   // o.stride(v): cycle length in body units. With it the phase is driven by distance travelled (cadence = v/stride), so
   // a stride always covers the ground the body moved and long legs take long steps; o.fmin keeps very slow shuffles from stalling
@@ -314,6 +238,7 @@ export class Gait {
     ) {
       for (const l of this.legs) {
         this.home(l, pos, c, s, sc, l.plant);
+        l.gy = this.ground ? this.ground(l.plant.x, l.plant.z) : 0;
         l.s = -1;
       }
       this.ready = true;
@@ -337,14 +262,18 @@ export class Gait {
         F.x = 0;
         const x = l.from.x + (H.x - l.from.x) * k,
           z = l.from.z + (H.z - l.from.z) * k,
+          g1 = this.ground ? this.ground(H.x, H.z) : 0,
+          gy = l.gy + (g1 - l.gy) * Math.min(1, k * (g1 > l.gy ? 1.7 : 1)),
           y =
+            gy +
             ((1 - rs) * Math.sin(Math.PI * e) + rs * 1.7 * Math.sin(Math.PI * Math.pow(e, 0.72))) *
-            lp *
-            sc *
-            (0.35 + 0.65 * Math.min(1, l.dist / (0.3 * sc)));
+              lp *
+              sc *
+              (0.35 + 0.65 * Math.min(1, l.dist / (0.3 * sc)));
         F.p = -1;
         if (l.s >= 1) {
           l.plant.set(H.x, 0, H.z);
+          l.gy = this.ground ? this.ground(H.x, H.z) : 0;
           l.s = -1;
           swinging--;
           this.onStep?.(i);
@@ -370,7 +299,7 @@ export class Gait {
           l.t = this.tw;
           swinging++;
         }
-        this.out(F, l.plant.x, 0, l.plant.z, pos, c, s, sc);
+        this.out(F, l.plant.x, l.gy, l.plant.z, pos, c, s, sc);
         F.planted = l.s < 0;
         F.s = l.s;
         F.p = l.s < 0 ? (moving ? Math.min(1, p / duty) : 0.4) : -1;

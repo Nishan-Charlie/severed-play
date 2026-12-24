@@ -128,7 +128,7 @@ export const NODES = [
     base: 14,
     x: 0.5,
     y: 0,
-    fx: U(5, '% Aura from kills'),
+    fx: U(5, '% XP from kills'),
   },
   {
     id: 'chest',
@@ -152,7 +152,7 @@ export const NODES = [
     x: 1,
     y: 1,
     p: 'aura',
-    fx: U(25, ' Aura at the start'),
+    fx: U(25, ' XP at the start'),
   },
   {
     id: 'shuffle',
@@ -260,7 +260,7 @@ const LOGS = [
 ];
 
 /* ── at the start of a run ── */
-const AIL = ['bleed', 'burn', 'poison', 'disease', 'frost', 'slow', 'curse'];
+const AIL = ['bleed', 'burn', 'poison', 'disease', 'shock', 'frost', 'slow', 'curse'];
 export function apply(cont) {
   const r = rank;
   ach.begin(G.hero);

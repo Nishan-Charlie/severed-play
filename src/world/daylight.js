@@ -27,6 +27,7 @@ import { NEUTRAL, CT, EB } from './regions.js';
 import { debris, dropDebris, props } from './debris.js';
 import { AR, ARS, ROOM, bound, conf } from './stage.js';
 import { chunks } from './chunks.js';
+import { stepIce } from './ice.js';
 
 const fireG = weld([
   ...[0, 1, 2, 3].map((i) => [
@@ -106,6 +107,10 @@ const PH = [
   ['#1a0d1f', '#4a2333', '#ff6a52', 1.25, '#8a5a7a', '#241820', 1.15, V(-13, 16, 9)],
   ['#120b26', '#2b2050', '#dfe8ff', 1.4, '#a6b4ff', '#2a2140', 1.5, V(6, 22, 10)],
   ['#46597a', '#d8c7a4', '#fff3d6', 1.75, '#e6ecf6', '#5c4c38', 1.35, V(-8, 24, 12)],
+  // a wet, pale morning, for the Sodden Hollow (world/arenas/hollow.js)
+  ['#8fa6ae', '#c3c6ae', '#ffe4b0', 2, '#dbe6e8', '#66593f', 1.65, V(-13, 16, 9)],
+  // cold light under a hill, for the Drowned Barrow (world/arenas/barrow.js)
+  ['#0d1722', '#2b3c4a', '#cfe6ff', 1.55, '#8fb0c8', '#2c343c', 1.7, V(9, 18, 7)],
 ].map((p) => p.map((v) => (typeof v === 'string' ? new THREE.Color(v) : v)));
 let from = PH[1],
   now = PH[1].map((v) => (v.clone ? v.clone() : v)),
@@ -182,11 +187,13 @@ export function stepWorld(dt, t, P) {
   }
   ringM.material.uniforms.t.value = t;
   ARS?.tick(t, dt);
+  stepIce(dt);
   sky.material.uniforms.t.value = t;
   sky.position.copy(cam.position);
   hills.position.set(cam.position.x, 0, cam.position.z);
-  outer.position.set(P.x, ROOM ? -14 : -0.06, P.z);
-  {
+  outer.position.set(P.x, G.stage ? G.stage.sea : ROOM ? -14 : -0.06, P.z);
+  if (G.stage) outer.material.color.set(0x3f6f78);
+  else {
     const b = biomeAt(P.x, P.z);
     outer.material.color.setRGB(0, 0, 0);
     b.forEach((w, i) => {
@@ -228,7 +235,7 @@ export function stepWorld(dt, t, P) {
   }
   if ((G.mode === 'play' || G.mode === 'hub') && PL.pos) {
     SVU.svA.value.copy(cam.position);
-    SVU.svB.value.set(PL.pos.x, PL.pos.y + 1.1, PL.pos.z);
+    SVU.svB.value.set(PL.pos.x, PL.pos.y + (G.stage ? 3 : 1.1), PL.pos.z); // higher on open slopes, or the ground itself thins
     let f = null,
       fd = 9;
     for (const e of L.enemies) {
@@ -246,7 +253,8 @@ export function stepWorld(dt, t, P) {
     SVU.svC.value.set(0, -999, 0);
   } // the capsules the scenery thins inside
   const nt = nightness();
-  aura.position.set(P.x, 2.8, P.z);
+  const Y = G.stage ? P.y : 0;
+  aura.position.set(P.x, Y + 2.8, P.z);
   aura.intensity = 1.2 + 9 * nt;
   lamps.forEach((l, i) => {
     const f = 1 + Math.sin(t * 9 + i * 2) * 0.06 + Math.sin(t * 21 + i) * 0.05;
@@ -275,7 +283,7 @@ export function stepWorld(dt, t, P) {
         { spd: 0.4, up: 2.6, size: 0.6, life: 0.55, power: 0.7 },
       );
   });
-  _pv.set(P.x, 1, P.z);
+  _pv.set(P.x, Y + 1, P.z);
   const vz = -_pv.clone().applyMatrix4(cam.matrixWorldInverse).z;
   _pv.project(cam);
   peek.value.set(

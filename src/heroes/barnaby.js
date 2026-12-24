@@ -1,8 +1,8 @@
 // Barnaby: a banana with a grievance. Peels are traps.
-import { THREE, scene, rnd, TAU, dist, yawTo, inked, toon } from '../core/core.js';
+import { scene, rnd, TAU, dist } from '../core/core.js';
 import { SW } from '../animation/models.js';
-import { puff, sparks, arcFx, sfx } from '../effects/fx.js';
-import { G, P, L, has, shake } from '../core/state.js';
+import { puff, arcFx, sfx } from '../effects/fx.js';
+import { P, has } from '../core/state.js';
 import { hit, sweep, burst, foes, heal, thrown, boomerang } from '../combat/combat.js';
 import { stun } from '../enemies/enemies.js';
 import { solid, mow } from '../world/world.js';
@@ -37,7 +37,7 @@ export default {
     special: ['peel', 'Hazard', 'Scatters three peels. Whoever steps on one falls over.'],
     throw: ['banana', 'Banana-rang', 'It always comes back. He has asked it not to.'],
   },
-  stats: { vig: 10, end: 13, str: 12, dex: 13, int: 6, arc: 10 },
+  stats: { vig: 10, end: 13, str: 12, dex: 13, arc: 10 },
   grades: { str: 'C', dex: 'C' },
   cost: { light: 8, heavy: 22, special: 0 },
   badge: { special: () => (P.cd > 0 ? Math.ceil(P.cd) + 's' : '') },

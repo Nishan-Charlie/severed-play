@@ -1,9 +1,7 @@
 // Shared helpers, renderer, cel-shading materials and ink outlines
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { makePost } from './post.js';
+import { LEVELS, startLevel, integrated, makeWatch } from './autoQuality.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 export { THREE };
@@ -40,14 +38,8 @@ renderer.toneMapping = THREE.NeutralToneMapping;
 export const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x6f7466, 24, 88); // close fog: the world beyond the next ruin is only a shape
 export const cam = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
-const composer = new EffectComposer(
-  renderer,
-  new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }),
-);
-composer.addPass(new RenderPass(scene, cam));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.2, 0.45, 1.15));
-composer.addPass(new OutputPass());
-// lite: on a slow machine, after the resolution has already been lowered, skip the glow pass and draw straight to the screen
+const post = makePost(renderer, scene, cam);
+// lite: the lowest quality, without glow, smooth edges or the worn-surface effects
 const QUALITIES = ['auto', 'high', 'medium', 'low'];
 let savedQ = 'auto';
 try {
@@ -58,6 +50,7 @@ export const gfx = {
   q: Math.min(devicePixelRatio || 1, 1.6),
   lite: false,
   quality: savedQ,
+  level: 0, // where automatic quality stands (autoQuality.js)
   setQuality(mode) {
     if (!QUALITIES.includes(mode)) mode = 'auto';
     gfx.quality = mode;
@@ -65,7 +58,14 @@ export const gfx = {
       localStorage.setItem('severed.gfx', mode);
     } catch {}
     const dpr = devicePixelRatio || 1;
+    if (mode === 'auto') {
+      renderer.shadowMap.enabled = true;
+      gfx.setLevel(startLevel(gfx.gpu));
+      return;
+    }
+    look(4, true, 1);
     if (mode === 'low') {
+      look(0, false, 1);
       gfx.q = Math.min(dpr, 0.75);
       gfx.lite = true;
       renderer.shadowMap.enabled = false;
@@ -80,9 +80,48 @@ export const gfx = {
     }
     resize();
   },
-  render: () => (gfx.lite ? renderer.render(scene, cam) : composer.render()),
+  setLevel(n) {
+    const [q, samples, glow, every] = LEVELS[(gfx.level = n)];
+    gfx.q = Math.min(devicePixelRatio || 1, q);
+    gfx.lite = !glow;
+    look(samples, glow, every);
+    resize();
+  },
+  // builds every shader `o` needs without stopping the game: the driver works on them side by side. Resolves when done
+  compile(o = scene) {
+    renderer.setRenderTarget(post.picture); // shaders differ by where they draw to
+    const done = renderer.compileAsync(o, cam, o === scene ? null : scene);
+    renderer.setRenderTarget(null);
+    return done;
+  },
+  programs: () => renderer.info.programs.length, // must not grow during a run (tests/duel.mjs)
+  post,
+  render() {
+    if (++drawn % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
+    post.render();
+  },
 };
-gfx.setQuality(savedQ);
+let shadowEvery = 1,
+  drawn = 0;
+function look(samples, glow, every) {
+  post.setSamples(samples);
+  post.glow = glow;
+  shadowEvery = every;
+  renderer.shadowMap.autoUpdate = every === 1;
+  renderer.shadowMap.needsUpdate = true;
+}
+function seenNote() {
+  try {
+    const was = localStorage.getItem('severed.gpunote');
+    localStorage.setItem('severed.gpunote', '1');
+    return !!was;
+  } catch {
+    return true;
+  }
+}
+const watch = makeWatch(() => gfx.level, gfx.setLevel);
+// called with the length of every frame; hidden tabs and hand-picked qualities are left alone
+gfx.watch = (ms) => gfx.quality === 'auto' && !document.hidden && watch(ms);
 // which chip draws the game: a software renderer (no hardware acceleration) cannot keep up, so drop to low and tell the player how to turn the GPU on
 {
   let gpu = '';
@@ -93,16 +132,21 @@ gfx.setQuality(savedQ);
   } catch {}
   gfx.gpu = gpu;
   gfx.software = /swiftshader|llvmpipe|software|basic render/i.test(gpu);
-  if (gfx.software && !navigator.webdriver && !window.__manual) {
-    if (savedQ === 'auto') gfx.setQuality('low');
+  gfx.setQuality(savedQ);
+  // a laptop with two chips often gives the browser the weaker one: say so, once
+  const weaker = integrated(gpu) && /Windows/.test(navigator.userAgent) && !seenNote();
+  if ((gfx.software || weaker) && !navigator.webdriver && !window.__manual) {
+    if (gfx.software && savedQ === 'auto') gfx.setQuality('low');
     const warnGpu = () => {
       const d = document.createElement('div');
       d.id = 'nogpu';
       d.style.cssText =
-        'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99;max-width:640px;padding:10px 16px;border-radius:10px;background:#2b1d1dee;border:1px solid #e0785a;color:#f3e6d6;font:14px/1.4 sans-serif;text-align:center;pointer-events:auto;cursor:pointer';
-      d.textContent =
-        'Your browser is drawing the game without the graphics card, so it will be slow and heat up your PC. Turn on \u201cUse graphics acceleration when available\u201d in the browser settings and restart it. (Click to hide)';
+        'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99;max-width:640px;padding:10px 16px;border-radius:10px;background:#2b1d1dee;border:1px solid #e0785a;color:#f3e6d6;font:14px/1.4 Grenze,Georgia,serif;text-align:center;pointer-events:auto;cursor:pointer';
+      d.textContent = weaker
+        ? 'The game is running on your PC\u2019s built-in graphics chip. If it also has a separate graphics card, the game will be much faster on it: Windows Settings, System, Display, Graphics, add your browser, choose High performance, then restart the browser. (Click to hide)'
+        : 'Your browser is drawing the game without the graphics card, so it will be slow and heat up your PC. Turn on \u201cUse graphics acceleration when available\u201d in the browser settings and restart it. (Click to hide)';
       d.onclick = () => d.remove();
+      if (weaker) setTimeout(() => d.remove(), 20000);
       document.body.appendChild(d);
     };
     document.readyState === 'loading' ? addEventListener('DOMContentLoaded', warnGpu) : warnGpu();
@@ -116,8 +160,7 @@ export function resize() {
   cam.updateProjectionMatrix();
   renderer.setPixelRatio(gfx.q);
   renderer.setSize(w, h, false);
-  composer.setPixelRatio(gfx.q);
-  composer.setSize(w, h);
+  post.setSize(Math.floor(w * gfx.q), Math.floor(h * gfx.q));
 }
 addEventListener('resize', resize);
 
@@ -183,6 +226,14 @@ export const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 const E = new THREE.Euler(),
   Q = new THREE.Quaternion(),
   M = new THREE.Matrix4();
+// a baked model's vertex array (props.json, bosses.json) stored indexed by tools/optimize_baked.mjs, back to the triangle
+// soup piece() wants: k components a vertex. Without an index the array is returned as it is
+export function unindex(a, I, k) {
+  if (!I) return a;
+  const o = new a.constructor(I.length * k);
+  for (let t = 0; t < I.length; t++) for (let j = 0; j < k; j++) o[t * k + j] = a[I[t] * k + j];
+  return o;
+}
 export function piece([geo, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]]) {
   if (typeof s === 'number') s = [s, s, s];
   const g = geo.index ? geo.toNonIndexed() : geo.clone();

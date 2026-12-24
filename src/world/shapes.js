@@ -1,5 +1,7 @@
 // Bounded stages: closed polygons in metres (x,z), with the maths a stage needs. Pure functions, nothing is drawn here.
-// chamberShape(): one of seven hand-shaped templates for a regular chamber. arenaShape(kind): the fixed floor of a boss arena.
+// arenaShape(kind): the fixed floor of a boss arena. (The old chamberShape() templates are in archive/src/world/shapes.js;
+// regular chambers are built from blocks by rooms.js.)
+import { WILD } from './arenas/index.js';
 const T = Math.PI * 2,
   sn = Math.sin,
   cs = Math.cos,
@@ -160,30 +162,12 @@ export class Shape {
     g.closePath();
   }
 }
-const rotate = (p, a) => p.map(([x, z]) => [x * cs(a) + z * sn(a), -x * sn(a) + z * cs(a)]),
-  jit = (p, j, r) => p.map(([x, z]) => [x + (r() - 0.5) * 2 * j, z + (r() - 0.5) * 2 * j]);
 const ell = (ax, az, n, f = () => 1, o = 0) =>
   [...Array(n)].map((_, i) => {
     const t = o + (i / n) * T,
       k = f(t);
     return [sn(t) * ax * k, cs(t) * az * k];
   });
-const centre = (p) => {
-  let a = 0,
-    cx = 0,
-    cz = 0;
-  for (let i = 0; i < p.length; i++) {
-    const q = p[(i + 1) % p.length],
-      w = p[i][0] * q[1] - q[0] * p[i][1];
-    a += w;
-    cx += (p[i][0] + q[0]) * w;
-    cz += (p[i][1] + q[1]) * w;
-  }
-  a /= 2;
-  cx /= 6 * a;
-  cz /= 6 * a;
-  return p.map(([x, z]) => [x - cx, z - cz]);
-};
 const chamf = (hx, hz, c) => [
   [-hx + c, -hz],
   [hx - c, -hz],
@@ -194,140 +178,9 @@ const chamf = (hx, hz, c) => [
   [-hx, hz - c],
   [-hx, -hz + c],
 ];
-export const KINDS = {
-  oval: (r) => {
-    const p1 = r() * T,
-      p2 = r() * T,
-      ax = 26 + r() * 3,
-      az = 19 + r() * 3;
-    return ell(ax, az, 34, (t) => 1 + 0.08 * sn(2 * t + p1) + 0.05 * sn(3 * t + p2));
-  },
-  notched: (r) => {
-    const hw = 25 + r() * 2,
-      hh = 18 + r() * 2,
-      n = 8 + r() * 3;
-    return [
-      [-hw + n, -hh],
-      [hw - n, -hh],
-      [hw - n, -hh + n],
-      [hw, -hh + n],
-      [hw, hh - n],
-      [hw - n, hh - n],
-      [hw - n, hh],
-      [-hw + n, hh],
-      [-hw + n, hh - n],
-      [-hw, hh - n],
-      [-hw, -hh + n],
-      [-hw + n, -hh + n],
-    ];
-  },
-  ell: (r) => {
-    const w = 23 + r() * 3,
-      a = 52 + r() * 4,
-      b = 48 + r() * 4;
-    return [
-      [0, 0],
-      [a, 0],
-      [a, w],
-      [w + (r() - 0.5) * 4, w],
-      [w + (r() - 0.5) * 4, b],
-      [0, b],
-    ];
-  },
-  cross: (r) => {
-    const w = 10.5 + r() * 1.5,
-      l = 27 + r() * 2;
-    return [
-      [-w, -l],
-      [w, -l],
-      [w, -w],
-      [l, -w],
-      [l, w],
-      [w, w],
-      [w, l],
-      [-w, l],
-      [-w, w],
-      [-l, w],
-      [-l, -w],
-      [-w, -w],
-    ];
-  },
-  hex: (r) =>
-    [...Array(6)].map((_, i) => {
-      const a = (i / 6) * T + 0.3,
-        k = 26 + r() * 5;
-      return [sn(a) * k, cs(a) * k];
-    }),
-  kidney: (r) => {
-    const t0 = r() * T,
-      ax = 29 + r() * 3,
-      az = 19 + r() * 2;
-    return ell(ax, az, 38, (t) => {
-      let d = Math.abs(((((t - t0 + Math.PI) % T) + T) % T) - Math.PI);
-      return 1 - 0.34 * Math.exp(-((d / 0.62) ** 2)) + 0.03 * sn(5 * t);
-    });
-  },
-  rooms: (r) => {
-    const a = 25 + r() * 2,
-      c = 3.5 + r() * 1.5,
-      h = 15.5 + r() * 2,
-      w = 4.2 + r() * 1.2,
-      k = 4;
-    return [
-      [-a, -h + k],
-      [-a + k, -h],
-      [-c, -h],
-      [-c, -w],
-      [c, -w],
-      [c, -h],
-      [a - k, -h],
-      [a, -h + k],
-      [a, h - k],
-      [a - k, h],
-      [c, h],
-      [c, w],
-      [-c, w],
-      [-c, h],
-      [-a + k, h],
-      [-a, h - k],
-    ];
-  },
-};
-export const KIND_NAMES = Object.keys(KINDS);
-// a fresh chamber floor: a template picked at random (not the one just used), rotated, centred on its middle and roughened by a metre or so
-let lastKind = '';
-export function chamberShape(want, r = Math.random) {
-  let k =
-    want || KIND_NAMES.filter((n) => n !== lastKind)[Math.floor(r() * (KIND_NAMES.length - 1))];
-  lastKind = k;
-  for (let tries = 0; tries < 12; tries++) {
-    let p = KINDS[k](r);
-    p = centre(rotate(p, r() * T));
-    if (k !== 'oval' && k !== 'kidney') p = jit(p, 1.1, r);
-    let s = new Shape(p, { kind: k }),
-      bx = 0,
-      bz = 0,
-      bd = s.depth(0, 0);
-    for (let x = -12; x <= 12; x += 1.5)
-      for (let z = -12; z <= 12; z += 1.5) {
-        const d = s.depth(x, z) - Math.hypot(x, z) * 0.12;
-        if (d > bd) {
-          bd = d;
-          bx = x;
-          bz = z;
-        }
-      }
-    if (bx || bz)
-      s = new Shape(
-        p.map((q) => [q[0] - bx, q[1] - bz]),
-        { kind: k },
-      );
-    if (s.inside(0, 0) && s.depth(0, 0) > 6) return s;
-  }
-  return new Shape(ell(27, 20, 34), { kind: 'oval' });
-}
-// boss arenas, centred on the origin. Each keeps a 12.5 m disc clear in the middle, so every ring-shaped boss move still lands on the floor.
+// boss arenas, centred on the origin. The four older ones keep a 12.5 m disc clear in the middle, so every ring-shaped boss move still lands on the floor.
 export function arenaShape(kind) {
+  if (WILD[kind]) return new Shape(WILD[kind].poly(), { kind, arena: true }); // the mythic bosses' own ground (arenas/)
   if (kind === 'rex') return new Shape(chamf(15.5, 13.5, 1.4), { kind, arena: true }); // a rectangular studio stage
   if (kind === 'idol') return new Shape(ell(13.6, 17.6, 44), { kind, arena: true }); // a long oval, long axis along z
   if (kind === 'knight') return new Shape(chamf(14.6, 16, 2.6), { kind, arena: true }); // the tilting yard

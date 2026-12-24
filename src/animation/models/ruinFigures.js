@@ -1,5 +1,6 @@
 // The Ruins bosses: the Colossus of Old Posts, the Archivist and the Rootbound Warden.
 import { THREE, toon, ink, mesh, scene, RB, rnd, rim } from '../../core/core.js';
+import { skin } from '../../surface/skin.js';
 import { Rig } from '../rig.js';
 import { hw, s, GLD, lock, H, c, gw, ringOf, k, GLD3, sau, t, l, cp } from './kit.js';
 
@@ -311,8 +312,8 @@ export function ruinFigure(kind, scale = 1) {
     S = { colossus: 1.7, archivist: 1.5, rootbound: 1.65 }[kind] * scale,
     g = new THREE.Group(),
     b = new THREE.Group(),
-    m = rim(toon(0xffffff, { vertexColors: true })),
-    wm = rim(toon(0xffffff, { vertexColors: true })),
+    m = skin(rim(toon(0xffffff, { vertexColors: true })), 'figure'),
+    wm = skin(rim(toon(0xffffff, { vertexColors: true })), 'figure'),
     parts = [];
   g.add(b);
   g.scale.setScalar(S);

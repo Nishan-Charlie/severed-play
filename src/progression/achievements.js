@@ -28,7 +28,7 @@ export const LIST = [
   A(
     'first',
     'First Blood, Second Thoughts',
-    'Somewhere, a Hollow is filing a complaint.',
+    'Somewhere, a Gravedigger is filing a complaint.',
     'Fell your first enemy',
     'plain-dagger',
     5,
@@ -38,7 +38,7 @@ export const LIST = [
     'hollow',
     'Empty Threat',
     'They had nothing to say for themselves.',
-    'Fell 50 Hollows',
+    'Fell 50 Gravediggers',
     'broken-skull',
     10,
     (s) => s.foes?.grunt || 0,
@@ -166,7 +166,7 @@ export const LIST = [
     'gold',
     'Gold Digger',
     'Dig deeper. It is mostly dirt, then gold.',
-    'Open a chest that lands on Gold or better',
+    'Open a chest that lands on Epic or better',
     'coins',
     10,
     (s) => cnt().gold || 0,
@@ -184,7 +184,7 @@ export const LIST = [
     'aura1k',
     'Glow Getter',
     'Your glow is so bright the Warden asked you to dim it.',
-    'Gather 1,000 Aura over all your runs',
+    'Gather 1,000 XP over all your runs',
     'sparkles',
     10,
     (s) => cnt().aura || 0,
@@ -194,7 +194,7 @@ export const LIST = [
     'aura10k',
     'Halo Effect',
     'Technically just a very bright shower.',
-    'Gather 10,000 Aura over all your runs',
+    'Gather 10,000 XP over all your runs',
     'spiked-halo',
     30,
     (s) => cnt().aura || 0,
@@ -365,7 +365,7 @@ export const LIST = [
     'scrooge',
     'Penny Pincher',
     'Hoarding is not a build.',
-    'Clear 5 waves in a row without spending Aura',
+    'Clear 5 waves in a row without spending XP',
     'coins',
     15,
     (s, r) => r.ns,
@@ -510,6 +510,7 @@ export function begin(hero) {
   check();
 }
 export function note(ev, d) {
+  if (G.duel) return;
   const c = cnt();
   if (ev === 'kill') {
     R.kills++;
@@ -537,8 +538,8 @@ export function note(ev, d) {
   else if (ev === 'parry') c.parries = (c.parries || 0) + 1;
   else if (ev === 'chest') {
     c.chests = (c.chests || 0) + 1;
-    if (d.tier >= 2) c.gold = (c.gold || 0) + 1;
-    if (d.tier >= 3) c.legend = (c.legend || 0) + 1;
+    if (d.tier >= 3) c.gold = (c.gold || 0) + 1;
+    if (d.tier >= 4) c.legend = (c.legend || 0) + 1;
   } else if (ev === 'end') {
     const da = (G.aura || 0) - R.aura;
     if (da > 0) {

@@ -1,5 +1,5 @@
 // Lil Stabbies to Big Back Ballista: daggers, katana, reaper, hammer, halberd, war fan, whip, moonblade, staff, crossbow.
-import { TAU, rnd, clamp, dist, yawTo } from '../../core/core.js';
+import { V, TAU, rnd, clamp, dist, yawTo, scene } from '../../core/core.js';
 import { SW } from '../../animation/models.js';
 import { puff, sparks, cutFx, ringFx, sfx } from '../../effects/fx.js';
 import { P, shake, hitstop, aim } from '../../core/state.js';
@@ -29,7 +29,9 @@ import {
   gust,
   cyclone,
   missile,
+  onFloor,
 } from './weaponMoves.js';
+import { spawnStoneSpikeLine, shotMesh } from '../../animation/projectiles.js';
 
 const WEAPONS_CLASSIC = [
   {
@@ -53,6 +55,7 @@ const WEAPONS_CLASSIC = [
       if (rolled()) {
         firstHit();
         return {
+          clip: 'dash',
           dur: 0.4 * s,
           at: [0.07 * s, 0.15 * s],
           cancel: 0.28 * s,
@@ -83,6 +86,7 @@ const WEAPONS_CLASSIC = [
         o = c % 2;
       if (c < 3)
         return sw(s, {
+          clip: o ? 'slash2' : 'slash1',
           d: 0.18,
           at: 0.05,
           cn: 0.11,
@@ -105,6 +109,7 @@ const WEAPONS_CLASSIC = [
           snd: sfx.cut,
         });
       return {
+        clip: 'cross',
         dur: 0.34 * s,
         at: [0.08 * s, 0.15 * s],
         cancel: 0.22 * s,
@@ -142,6 +147,7 @@ const WEAPONS_CLASSIC = [
           .filter((e) => dist(e.pos, P.pos) < 9)
           .sort((a, b) => dist(a.pos, aim) - dist(b.pos, aim))[0];
         return {
+          clip: 'shadow',
           dur: 0.64 * s,
           at: [0.12 * s, 0.22 * s, 0.32 * s, 0.44 * s],
           bufT: 0.3,
@@ -207,6 +213,7 @@ const WEAPONS_CLASSIC = [
         };
       }
       return {
+        clip: 'flurry',
         dur: 0.56 * s,
         at: [0.08, 0.16, 0.24, 0.32, 0.42].map((t) => t * s),
         arm: (t) => SW[((t * 12) | 0) % 2 ? 'b' : 'h'][1],
@@ -254,6 +261,7 @@ const WEAPONS_CLASSIC = [
       if (rolled()) {
         firstHit();
         return sw(s, {
+          clip: 'dash',
           d: 0.42,
           at: 0.12,
           cn: 0.3,
@@ -292,6 +300,7 @@ const WEAPONS_CLASSIC = [
           s,
           c < 2
             ? {
+                clip: c ? 'light2' : 'light1',
                 d: 0.3,
                 at: 0.1,
                 cn: 0.2,
@@ -307,6 +316,7 @@ const WEAPONS_CLASSIC = [
                 snd: sfx.cut,
               }
             : {
+                clip: 'light3',
                 d: 0.34,
                 at: 0.13,
                 cn: 0.24,
@@ -332,6 +342,7 @@ const WEAPONS_CLASSIC = [
               },
         );
       return {
+        clip: 'spin',
         dur: 0.52 * s,
         at: [0.18 * s],
         cancel: 0.36 * s,
@@ -367,6 +378,7 @@ const WEAPONS_CLASSIC = [
       if (ender()) {
         endCombo();
         return {
+          clip: 'launch',
           dur: 0.8 * s,
           at: [0.3 * s, 0.48 * s],
           bufT: 0.3,
@@ -415,6 +427,7 @@ const WEAPONS_CLASSIC = [
         };
       }
       return {
+        clip: 'line',
         dur: 0.72 * s,
         at: [0.4 * s],
         thru: 1,
@@ -447,28 +460,134 @@ const WEAPONS_CLASSIC = [
     color: 0xc48aff,
     cost: { light: 15, heavy: 32 },
     icons: ['wave', 'recall'],
-    moves: ['Get Ratioed: Huge arcs that drag enemies inward', 'Triple Ratio: Three full turns'],
+    moves: [
+      'Get Ratioed: Huge arcs that drag enemies inward',
+      'Triple Ratio: Three full turns',
+      'Main Character Reap: Third cut hooks foes off their feet and spins through them',
+      'Farmed: Light, light, then heavy: one long pull, then the blade comes down on the pile',
+      'Low Blow: Cut right after a roll to slide in under everything',
+    ],
     light() {
-      const c = step(2),
-        s = spd();
+      const s = spd();
+      if (rolled()) {
+        firstHit();
+        return sw(s, {
+          clip: 'dash',
+          d: 0.46,
+          at: 0.14,
+          cn: 0.32,
+          poise: 1,
+          k: 34,
+          mv: 0.1,
+          p0: SW.h[0],
+          p1: SW.h[1],
+          tw: [0.9, -0.8],
+          l1: 0.6,
+          c0: 0.76,
+          ln: 14,
+          lb: 0.12,
+          lt: 0.08,
+          r: 4.6,
+          a: 2.9,
+          n: 19,
+          flip: -1,
+          y: 0.5,
+          kb: -5,
+          stun: 0.25,
+          hs: 0.04,
+          sh: 0.15,
+          life: 0.3,
+          snd() {
+            sfx.dash();
+            sfx.swing();
+          },
+          fx() {
+            puff(8, P.pos.x, 0.2, P.pos.z, 0xcdb58a, { spd: 4, size: 0.7 });
+          },
+        });
+      }
+      const c = lite(3);
+      if (c < 2)
+        return {
+          clip: c ? 'reap2' : 'reap1',
+          dur: 0.54 * s,
+          at: [0.22 * s],
+          cancel: 0.4 * s,
+          bufT: 0.36,
+          poise: 1,
+          arm: (t) => SW[c ? 'b' : 'h'][t < 0.2 ? 0 : 1],
+          k: 20,
+          mv: 0.35,
+          lunge: (t) => (t < 0.3 ? 4 : 0),
+          fn() {
+            sfx.swing();
+            arc(4.5, 2.9, 23, { flip: c ? 1 : -1, kb: -7, life: 0.3 });
+          },
+        };
       return {
-        dur: 0.54 * s,
-        at: [0.22 * s],
-        cancel: 0.4 * s,
+        clip: 'uproot',
+        dur: 0.6 * s,
+        at: [0.24 * s, 0.4 * s],
+        cancel: 0.48 * s,
+        bufT: 0.36,
         poise: 1,
-        arm: (t) => SW[c ? 'b' : 'h'][t < 0.2 ? 0 : 1],
-        k: 20,
-        mv: 0.35,
-        lunge: (t) => (t < 0.3 ? 4 : 0),
-        fn() {
+        arm: (t) => (t < 0.24 * s ? [0.7, 1] : [0, -2]),
+        twist: (t) => (t < 0.24 * s ? 0.8 : 0.8 - TAU * ez(t, 0.26 * s, 0.48 * s)),
+        crouch: (t) => (t < 0.22 * s ? 0.76 : 1),
+        k: 34,
+        mv: 0.2,
+        lunge: (t) => (t > 0.14 * s && t < 0.28 * s ? 7 : 0),
+        fn(i) {
           sfx.swing();
-          arc(4.5, 2.9, 23, { flip: c ? 1 : -1, kb: -7, life: 0.3 });
+          if (!i)
+            arc(4.4, 2.2, 16, {
+              flip: 1,
+              tilt: 1.3,
+              kb: -3,
+              up: 1.8,
+              stun: 0.8,
+              heavy: 1,
+              hs: 0.06,
+              sh: 0.25,
+              life: 0.3,
+            });
+          else arc(4.3, 6.28, 14, { y: 1.6, kb: 8, hs: 0.03, life: 0.28 });
         },
       };
     },
     heavy() {
       const s = spd();
+      if (ender()) {
+        endCombo();
+        return {
+          clip: 'harvest',
+          dur: 1.05 * s,
+          at: [0.26 * s, 0.7 * s],
+          bufT: 0.4,
+          poise: 1,
+          k: 26,
+          mv: 0.05,
+          arm: (t) =>
+            t < 0.26 * s ? SW.b[0] : t < 0.4 * s ? SW.b[1] : t < 0.68 * s ? [0, -2.4] : [0, 0.6],
+          lean: (t) => (t < 0.26 * s ? 0.2 : t < 0.68 * s ? -0.35 : 0.7),
+          crouch: (t) => (t > 0.7 * s && t < 0.86 * s ? 0.72 : 1),
+          hop: (t) => hump(t, 0.5 * s, 0.7 * s, 1),
+          fn(i) {
+            if (!i) {
+              // the long pull: everyone in front ends up on the same spot
+              sfx.swing();
+              arc(6, 2.7, 14, { flip: 1, kb: -15, stun: 0.7, hs: 0.05, sh: 0.2, life: 0.36 });
+            } else {
+              const p = ahead(2.2);
+              const o = { stun: 0.8, hs: 0.11, sh: 0.35, kb: 9, sk: 1.8, big: 1 };
+              slam(p, 3.1, 44, { ...o, wave: W.color });
+              cutFx(p.x, 1.2, p.z, 5, W.color, P.yaw, 1.4, 0.4);
+            }
+          },
+        };
+      }
       return {
+        clip: 'triple',
         dur: 1.02 * s,
         at: [0.2, 0.48, 0.76].map((t) => t * s),
         poise: 1,
@@ -503,6 +622,7 @@ const WEAPONS_CLASSIC = [
       if (rolled()) {
         firstHit();
         return sw(s, {
+          clip: 'dash',
           d: 0.64,
           at: 0.26,
           cn: 0.44,
@@ -519,13 +639,14 @@ const WEAPONS_CLASSIC = [
           lb: 0.2,
           lt: 0,
           go() {
-            slam(ahead(1.9), 2.5, 34, { stun: 0.5, hs: 0.07, sh: 0.2 });
+            slam(ahead(1.9), 2.5, 34, { stun: 0.5, hs: 0.07, sh: 0.2, wave: 0xcdb58a });
           },
         });
       }
       const c = lite(3);
       if (c === 0)
         return sw(s, {
+          clip: 'bonk',
           d: 0.62,
           at: 0.3,
           cn: 0.44,
@@ -542,11 +663,12 @@ const WEAPONS_CLASSIC = [
           lb: 0.12,
           lt: 0.06,
           go() {
-            slam(ahead(2.2), 2.6, 36, { stun: 0.6, hs: 0.07, sh: 0.22 });
+            slam(ahead(2.2), 2.6, 36, { stun: 0.6, hs: 0.07, sh: 0.22, wave: 0xcdb58a });
           },
         });
       if (c === 1)
         return sw(s, {
+          clip: 'sweep',
           d: 0.56,
           at: 0.26,
           cn: 0.4,
@@ -579,6 +701,7 @@ const WEAPONS_CLASSIC = [
           },
         });
       return {
+        clip: 'leap',
         dur: 0.86 * s,
         at: [0.5 * s],
         cancel: 0.64 * s,
@@ -595,8 +718,7 @@ const WEAPONS_CLASSIC = [
         fn() {
           sfx.slam();
           const p = ahead(1.6);
-          slam(p, 3.4, 46, { stun: 1, hs: 0.1, sh: 0.3, kb: 11 });
-          ringFx(p.x, p.z, 4.2, W.color, 0.4);
+          slam(p, 3.4, 46, { stun: 1, hs: 0.1, sh: 0.3, kb: 11, wave: 0xcdb58a });
         },
       };
     },
@@ -605,6 +727,7 @@ const WEAPONS_CLASSIC = [
       if (ender()) {
         endCombo();
         return {
+          clip: 'quake',
           dur: 1.3 * s,
           at: [0.46 * s, 0.98 * s],
           bufT: 0.4,
@@ -648,13 +771,12 @@ const WEAPONS_CLASSIC = [
           lunge: (t) => (t > 0.1 * s && t < 0.46 * s ? 6 : t > 0.58 * s && t < 0.98 * s ? 7 : 0),
           fn(i) {
             if (!i) {
-              slam(ahead(1.8), 2.7, 32, { stun: 0.7, hs: 0.07, sh: 0.25, kb: 9 });
+              slam(ahead(1.8), 2.7, 32, { stun: 0.7, hs: 0.07, sh: 0.25, kb: 9, wave: 0xcdb58a });
             } else {
               const x = P.pos.x,
                 z = P.pos.z;
-              slam(ahead(2.2), 4.4, 48, { stun: 1.3, hs: 0.12, sh: 0.45, kb: 14 });
+              slam(ahead(2.2), 4.4, 48, { stun: 1.3, hs: 0.12, sh: 0.45, kb: 14, wave: 0xcdb58a });
               sfx.boom(2);
-              ringFx(x, z, 5.6, W.color, 0.5);
               for (let k = 0; k < 10; k++) {
                 const a = P.yaw + (k * TAU) / 10;
                 cutFx(x + Math.sin(a) * 2.6, 0.2, z + Math.cos(a) * 2.6, 3.4, W.color, a, 0, 0.5);
@@ -664,6 +786,7 @@ const WEAPONS_CLASSIC = [
         };
       }
       return {
+        clip: 'triple',
         dur: 1.15 * s,
         at: [0.55, 0.7, 0.85].map((t) => t * s),
         poise: 1,
@@ -689,10 +812,16 @@ const WEAPONS_CLASSIC = [
         k: 20,
         mv: 0.1,
         fn(i) {
+          // one run of stone teeth under the three rolling shocks
+          if (!i) {
+            const fwd = V(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+            spawnStoneSpikeLine(scene, onFloor(P.pos), fwd, 5, 1.6, 1.1);
+          }
           slam(ahead(2.4 + i * 2.7), 2.3 + i * 0.35, 38, {
             stun: 0.6,
             hs: 0.04 + 0.03 * i,
             sh: 0.1 + 0.12 * i,
+            ring: 0,
           });
           if (i === 2) sfx.boom(1);
         },
@@ -702,8 +831,8 @@ const WEAPONS_CLASSIC = [
   {
     id: 'halberd',
     name: 'Cold Take',
-    kind: 'Halberd',
-    grades: { str: 'C', dex: 'C', int: 'D' },
+    kind: 'Ice halberd',
+    grades: { str: 'C', dex: 'C', arc: 'D' },
     status: ['frost', 24],
     color: 0xa8e4ff,
     cost: { light: 12, heavy: 26 },
@@ -762,11 +891,11 @@ const WEAPONS_CLASSIC = [
   {
     id: 'fan',
     name: 'Big Fan Energy',
-    kind: 'War fan',
+    kind: 'Peacock fan',
     wind: 1,
-    grades: { dex: 'B', int: 'C' },
+    grades: { dex: 'B', arc: 'C' },
     status: null,
-    color: 0x7fe6cc,
+    color: 0x5fe6cc,
     cost: { light: 8, heavy: 28 },
     icons: ['fan', 'wave'],
     moves: [
@@ -821,14 +950,14 @@ const WEAPONS_CLASSIC = [
   {
     id: 'whip',
     name: 'Rizz Lasso',
-    kind: 'Whip',
+    kind: 'Snake whip',
     grades: { dex: 'C', arc: 'B' },
     status: ['poison', 26],
     color: 0xb6e04a,
     cost: { light: 9, heavy: 24 },
     icons: ['thread', 'recall'],
     moves: [
-      'W Rizz Crack: Cracks at long range',
+      'W Rizz Crack: The snake strikes at long range, building poison',
       'Rizz Them In: A full circle that pulls enemies in',
     ],
     light() {
@@ -866,7 +995,7 @@ const WEAPONS_CLASSIC = [
     id: 'moonblade',
     name: 'Delulu Moonblade',
     kind: 'Magic great sword',
-    grades: { str: 'D', int: 'A' },
+    grades: { str: 'D', arc: 'A' },
     status: ['frost', 10],
     color: 0x9fd0ff,
     cost: { light: 15, heavy: 32 },
@@ -937,14 +1066,17 @@ const WEAPONS_CLASSIC = [
   {
     id: 'staff',
     name: 'Touch Grass Staff',
-    kind: 'Staff',
+    kind: 'Flytrap staff',
     ranged: 1,
-    grades: { int: 'A', arc: 'D' },
+    grades: { arc: 'A' },
     status: ['poison', 13],
     color: 0x9ccc3a,
     cost: { light: 9, heavy: 26 },
     icons: ['bolt', 'rib'],
-    moves: ['Touch Grass: Three seeking thorns', 'Grass Diff: A thicket erupts where you aim'],
+    moves: [
+      'Touch Grass: The flower spits three seeking thorns that build poison',
+      'Grass Diff: A thicket erupts where you aim',
+    ],
     light() {
       const s = spd();
       return {
@@ -995,15 +1127,15 @@ const WEAPONS_CLASSIC = [
   {
     id: 'crossbow',
     name: 'Big Back Ballista',
-    kind: 'Crossbow',
+    kind: 'Dragon crossbow',
     ranged: 1,
     grades: { str: 'C', dex: 'B' },
-    status: null,
-    color: 0xffc27a,
+    status: ['burn', 16],
+    color: 0xff9a3a,
     cost: { light: 10, heavy: 28 },
     icons: ['arrow', 'fan'],
     moves: [
-      'Bussin Bolt: A heavy bolt that pierces two foes',
+      'Bussin Bolt: The dragon spits a burning bolt that goes through everyone in line',
       'Triple Bussin: Three exploding bolts',
     ],
     light() {
@@ -1025,6 +1157,7 @@ const WEAPONS_CLASSIC = [
             n: 32,
             r: 0.35,
             size: 0.18,
+            mesh: shotMesh('fireball', 0.8),
             pierce: 1,
             so: { kb: 9 },
           });
@@ -1053,7 +1186,9 @@ const WEAPONS_CLASSIC = [
               dmg: 6,
               size: 0.22,
               color: w.color,
-              end: (q) => burst(q.x, q.z, 2.6, 30 * w.mult, 0xff9a3a, { heavy: 1 }),
+              mesh: shotMesh('fireball', 1),
+              end: (q) =>
+                burst(q.x, q.z, 2.6, 30 * w.mult, 0xff9a3a, { heavy: 1, st: [['burn', 22]] }),
             });
         },
       };

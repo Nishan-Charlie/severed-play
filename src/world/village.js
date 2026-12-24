@@ -2,6 +2,7 @@
    When the chamber is cleared (the gates light) the villagers come out and go to work. They are the last human content creators, and speak in single short lines.
    Also here: hidden caches with upgrade materials (save.mats = {scrap, shard, ore}) and the faint "?" that marks a visitor found away from the path.
    Add a villager line: a string in LINES. Add a job: an entry in JOBS (a plan of waypoints and a pose) and a name in the lists in build(). */
+import { buildChest, hasChests } from '../run/chestModels.js';
 import {
   THREE,
   scene,
@@ -37,9 +38,9 @@ import {
   gen,
   shatter,
 } from './world.js';
-import { gates, paths, findSpot, ask, askedNow, nearGate } from '../run/paths.js';
+import { gates, paths, findSpot, ask, askedNow, nearGate, holding } from '../run/paths.js';
 import { num, toast } from '../ui/ui.js';
-import { puff, ringFx, sfx, tone } from '../effects/fx.js';
+import { puff, ringFx, sparks, sfx, tone } from '../effects/fx.js';
 import { glyph } from '../ui/gamepad.js';
 import { GI, gicon } from '../icons/gameicons.js';
 import { npc, NPCS } from '../story/npcs.js';
@@ -351,13 +352,6 @@ const broomG = () =>
       [k(0.14, 0.4, 8), '#d8b050', [0, 0.18, 0], [Math.PI, 0, 0]],
     ]),
   );
-const lanternG = () =>
-  geo('lan', () =>
-    weld([
-      [c(0.012, 0.012, 0.5, 4), '#2b2233', [0, 0.25, 0]],
-      [RB(0.16, 0.22, 0.16, 0.03), '#2b2233', [0, -0.05, 0]],
-    ]),
-  );
 const live = (() => {
   const cv = document.createElement('canvas');
   cv.width = 256;
@@ -527,8 +521,6 @@ const spec = () => ({
   phones: false,
   sc: rnd(0.94, 1.06),
 });
-/* the jobs: each villager follows a plan of [waypoint, seconds there, pose], over and over */
-const clampA = (v, a, b) => Math.max(a, Math.min(b, v));
 function pose(v, dt, mode, T) {
   const r = v.g,
     a = r.arm;
@@ -1018,9 +1010,14 @@ function person(H, job, hi) {
   return v;
 }
 /* ── building a chamber's village, and its finds ── */
+// Hamlets and villagers belong to their own region, the Abandoned Village (not built yet): the run's chambers have none,
+// so the fights stay clean. The finds (crates, chests, glints with materials) still turn up everywhere.
+const VILLAGE_REGIONS = new Set();
+const villageHere = () => VILLAGE_REGIONS.has(G.region);
 function build() {
   teardown();
   if (G.boss) return;
+  const town = villageHere();
   const R = G.round,
     avoid = () => [
       { x: P.pos.x, z: P.pos.z, r: 13 },
@@ -1032,7 +1029,8 @@ function build() {
       ?.alcoves.slice()
       .sort((a, b) => b.r - a.r)
       .filter((a) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) > 9) || null; // in a chamber of blocks a hamlet only ever stands in an alcove, made compact to fit
-  if (AL) {
+  if (!town);
+  else if (AL) {
     for (const a of AL.slice(0, Math.random() < 0.4 ? 2 : 1))
       if (a.r >= 4)
         hamlets.push(
@@ -1082,37 +1080,48 @@ function build() {
       0,
       3 + (R >= 4 ? 1 : 0) + (Math.random() < 0.5 ? 1 : 0),
     );
+  // the top of every climb (rooms.js perches) holds a find first: the tallest climbs a chest, the rest a crate or a glint,
+  // richer than one on the floor (rewardFor) and opened only from up there
+  for (const p of room()?.perches || [])
+    addFind(p.y >= 2.4 ? 'chest' : Math.random() < 0.5 ? 'crate' : 'glint', p, p.y, true);
   for (const ty of kinds) {
     const q = findSpot({ rmin: 5, rmax: 38, from: home, clear: 1.6, deep: 2.6, avoid: av() });
-    if (!q) continue;
-    const o = new THREE.Group();
-    o.position.set(q.x, 0, q.z);
-    o.visible = false;
-    scene.add(o);
-    if (ty === 'glint') {
-      const sp = new THREE.Sprite(glintM);
-      sp.scale.setScalar(0.7);
-      sp.position.y = 0.55;
-      o.add(sp);
-      o.sp = sp;
-    } else if (hasProps) {
-      const m = inked(
-        baked(ty === 'chest' ? 'chest' : pickOne(['crate', 'barrel', 'keg'])),
-        paint,
-        0,
-        0,
-        0,
-        o,
-        worldInk,
-      );
-      m.rotation.y = rnd(TAU);
-      m.scale.setScalar(ty === 'chest' ? 1.25 : 1.05);
-      o.m = m;
-    }
-    caches.push({ o, ty, x: q.x, z: q.z, t: rnd(9), done: false });
-    mow(q.x, q.z, 1.4);
+    if (q) addFind(ty, q, 0, false);
   }
   raster();
+}
+// a find, hidden until the chamber is cleared; y is the top of the block it stands on, high a climb's top
+function addFind(ty, q, y, high) {
+  const o = new THREE.Group();
+  o.position.set(q.x, y, q.z);
+  o.visible = false;
+  scene.add(o);
+  if (ty === 'glint') {
+    const sp = new THREE.Sprite(glintM);
+    sp.scale.setScalar(0.7);
+    sp.position.y = 0.55;
+    o.add(sp);
+    o.sp = sp;
+  } else if (hasProps) {
+    const own = ty === 'chest' && hasChests,
+      m = own
+        ? buildChest(0, paint, worldInk).g
+        : inked(
+            baked(ty === 'chest' ? 'chest' : pickOne(['crate', 'barrel', 'keg'])),
+            paint,
+            0,
+            0,
+            0,
+            o,
+            worldInk,
+          );
+    if (own) o.add(m);
+    m.rotation.y = rnd(TAU);
+    m.scale.setScalar(own ? 0.9 : ty === 'chest' ? 1.25 : 1.05);
+    o.m = m;
+  }
+  caches.push({ o, ty, x: q.x, z: q.z, y, high, t: rnd(9), done: false });
+  if (!y) mow(q.x, q.z, 1.4);
 }
 function teardown() {
   for (const H of hamlets) H.g.removeFromParent();
@@ -1140,7 +1149,7 @@ function reveal() {
   vill.forEach((v, i) => (v.emerge = 1.2 + i * 1.1 + rnd(0.5)));
   for (const q of caches) {
     q.o.visible = true;
-    puff(14, q.x, 0.4, q.z, 0xffe08a, { spd: 1.6, up: 2.5, size: 0.35, life: 0.8 });
+    puff(14, q.x, 0.4 + q.y, q.z, 0xffe08a, { spd: 1.6, up: 2.5, size: 0.35, life: 0.8 });
   }
   for (const H of hamlets) for (const h of H.huts) h.opened = false;
 }
@@ -1167,7 +1176,17 @@ function say(v, txt, col) {
   sfx.click();
 }
 const pv = V();
-function rewardFor(ty) {
+// a find is reached from its own height: on a climb's top (y up to 3.4 m) you must be up there, not under it
+const level = (q) => Math.abs(P.pos.y - (q.y || 0)) < 0.7;
+// a climb's find pays for the climb: half as much again of everything, and a Patch Shard more often than not
+function rewardFor(ty, high) {
+  const o = rollFor(ty);
+  if (!high) return o;
+  for (const e of o) e[1] += Math.ceil(e[1] / 2);
+  if (!o.some((e) => e[0] === 'shard') && Math.random() < 0.6) o.push(['shard', 1]);
+  return o;
+}
+function rollFor(ty) {
   const R = G.round,
     r = Math.random(),
     o = [];
@@ -1188,7 +1207,7 @@ function rewardFor(ty) {
 function open_(q) {
   if (q.done) return;
   q.done = true;
-  const rw = rewardFor(q.ty),
+  const rw = rewardFor(q.ty, q.high),
     cl = new THREE.Color(MAT[rw[rw.length - 1][0]].c).getHex();
   if (q.ty === 'glint') {
     q.o.removeFromParent();
@@ -1196,7 +1215,7 @@ function open_(q) {
     q.o.removeFromParent();
     shatter(
       q.x,
-      0.2,
+      0.2 + q.y,
       q.z,
       q.ty === 'chest' ? '#c9a04a' : '#c98a3a',
       q.ty === 'chest' ? 12 : 8,
@@ -1206,12 +1225,12 @@ function open_(q) {
       0.6,
     );
   }
-  puff(26, q.x, 0.7, q.z, cl, { spd: 3, up: 5, size: 0.55, life: 0.9 });
+  puff(26, q.x, 0.7 + q.y, q.z, cl, { spd: 3, up: 5, size: 0.55, life: 0.9 });
   ringFx(q.x, q.z, 2, cl, 0.6);
   sfx.chest();
   rw.forEach(([m, n], i) => {
     PR.addMat(m, n);
-    num(q.x, 1.4 + i * 0.55, q.z, `+${n} ${MAT[m].n}`, MAT[m].c, 26);
+    num(q.x, 1.4 + q.y + i * 0.55, q.z, `+${n} ${MAT[m].n}`, MAT[m].c, 26);
   });
   toast(
     'Found ' + rw.map(([m, n]) => `${n} ${MAT[m].n}`).join(', '),
@@ -1235,14 +1254,14 @@ const nearest = (list, r, f = () => true) => {
   return b;
 };
 const vOK = (v) => v.st === 'out' && G.between,
-  cacheOK = (q) => !q.done && q.o.visible && q.ty !== 'glint';
+  cacheOK = (q) => !q.done && q.o.visible && q.ty !== 'glint' && level(q);
 export const near = () =>
   !!nearest(vill, 2.3, vOK) || !!nearest(caches, 1.9, cacheOK) || nearGate();
 export function interact() {
   if (G.mode !== 'play' || G.busy || P.st === 'dead') return false;
   const q = nearest(caches, 1.9, cacheOK);
   if (q) {
-    open_(q);
+    if (q.ty !== 'chest') open_(q); // a chest is opened by holding (stepVillage), the press only claims the button
     return true;
   }
   if (nearGate()) return true;
@@ -1375,15 +1394,15 @@ export function stepVillage(dt) {
       q.o.sp.scale.setScalar(0.6 + Math.sin(q.t * 3) * 0.15);
       q.o.sp.position.y = 0.55 + Math.sin(q.t * 2) * 0.08;
       if (glintT <= 0 && Math.random() < dt * 2)
-        puff(1, q.x + rnd(-0.3, 0.3), 0.5 + rnd(0.4), q.z + rnd(-0.3, 0.3), 0xfff0a0, {
+        puff(1, q.x + rnd(-0.3, 0.3), 0.5 + q.y + rnd(0.4), q.z + rnd(-0.3, 0.3), 0xfff0a0, {
           up: 0.6,
           size: 0.18,
           life: 0.8,
           spd: 0.1,
         });
-      if (P.st !== 'dead' && G.between && dist(q, P.pos) < 1.15) open_(q);
+      if (P.st !== 'dead' && G.between && dist(q, P.pos) < 1.15 && level(q)) open_(q);
     } else if (Math.random() < dt * 0.9)
-      puff(1, q.x + rnd(-0.4, 0.4), 0.9 + rnd(0.5), q.z + rnd(-0.4, 0.4), 0xfff0a0, {
+      puff(1, q.x + rnd(-0.4, 0.4), 0.9 + q.y + rnd(0.5), q.z + rnd(-0.4, 0.4), 0xfff0a0, {
         up: 0.5,
         size: 0.16,
         life: 0.9,
@@ -1411,11 +1430,45 @@ export function stepVillage(dt) {
       }
     }
   }
+  let c = null;
   if (!askedNow() && P.st !== 'dead' && !G.busy) {
-    const c = nearest(caches, 1.9, cacheOK),
-      v = nearest(vill, 2.3, vOK);
-    if (c) ask('c', `${glyph('talk')} <span>Open</span>`);
+    const v = nearest(vill, 2.3, vOK);
+    c = nearest(caches, 1.9, cacheOK);
+    if (c?.ty === 'chest') pickLock(c, dt);
+    else if (c) ask('c', `${glyph('talk')} <span>Open</span>`);
     else if (v) ask('v', `${glyph('talk')} <span>Talk</span>`);
+  }
+  if (lock.q && lock.q !== c) {
+    lock.q.o.rotation.set(0, 0, 0);
+    lock.q = null;
+    lock.t = 0;
+  }
+}
+// a chest's lock is broken by holding the talk button (A, or T) for LOCK seconds: the bar under the prompt fills, the chest
+// rattles and sparks, and letting go drains it again, as at a gate
+const LOCK = 1,
+  lock = { q: null, t: 0, clink: 0 };
+function pickLock(q, dt) {
+  if (lock.q !== q) Object.assign(lock, { q, t: 0, clink: 0 });
+  if (holding()) {
+    lock.t += dt;
+    if ((lock.clink -= dt) <= 0) {
+      lock.clink = 0.22;
+      tone(0.12, 900 + lock.t * 700, 1300 + lock.t * 900, 0.05, 'square');
+      sparks(3, q.x, 0.55 + q.y, q.z, 0xffe08a, { spd: 3 });
+    }
+    const k = 0.05 + 0.08 * (lock.t / LOCK);
+    q.o.rotation.set(rnd(-k, k), 0, rnd(-k, k));
+  } else {
+    lock.t = Math.max(0, lock.t - dt * 3);
+    q.o.rotation.set(0, 0, 0);
+  }
+  ask('c', `${glyph('talk')} <span>Hold to break the lock</span>`, Math.min(1, lock.t / LOCK));
+  if (lock.t >= LOCK) {
+    q.o.rotation.set(0, 0, 0);
+    lock.q = null;
+    lock.t = 0;
+    open_(q);
   }
 }
 // about four visits in ten: a visitor with a quest or a story, standing somewhere off the path instead of in the middle

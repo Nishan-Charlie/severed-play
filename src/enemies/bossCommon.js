@@ -378,7 +378,7 @@ function talkScene(make, done, n = 0, r = G.round) {
     return;
   }
   if (G.mode !== 'play') {
-    if (n < 32 && ['found', 'pick', 'roll', 'build', 'pause', 'talk'].includes(G.mode))
+    if (n < 32 && ['found', 'pick', 'roll', 'prize', 'build', 'pause', 'talk'].includes(G.mode))
       setTimeout(() => talkScene(make, done, n + 1, r), 250);
     else done?.();
     return;

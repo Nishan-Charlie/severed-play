@@ -1,8 +1,8 @@
 // Kael: arrows stay where they land, and threads between them cut
-import { THREE, scene, rnd, dist, yawTo, TEAL, inked, toon } from '../core/core.js';
+import { scene, dist, yawTo, inked, toon } from '../core/core.js';
 import { ARROW } from '../animation/models.js';
-import { puff, sparks, cutFx, sfx } from '../effects/fx.js';
-import { G, P, L, has, shake, hitstop } from '../core/state.js';
+import { puff, cutFx, sfx } from '../effects/fx.js';
+import { P, L, has, shake, hitstop } from '../core/state.js';
 import { hit, shoot, thrown, foes } from '../combat/combat.js';
 import { breakProp, props, mow } from '../world/world.js';
 import { num } from '../ui/ui.js';
@@ -68,7 +68,7 @@ export default {
     special: ['thread', 'Pull', 'Threads between your arrows cut, and the arrows return.'],
     throw: ['star', 'Three stars', 'A fan of three throwing stars. Close up, all three hit.'],
   },
-  stats: { vig: 9, end: 12, str: 9, dex: 14, int: 9, arc: 11 },
+  stats: { vig: 9, end: 12, str: 9, dex: 14, arc: 11 },
   grades: { dex: 'B', str: 'E' },
   cost: { light: 7, heavy: 20, special: 12 },
   badge: { light: () => (P.using ? '' : P.ammo), special: () => stuck.length || '' },

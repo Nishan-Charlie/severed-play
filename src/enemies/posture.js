@@ -36,7 +36,7 @@ export function chip(e, n) {
   if (e.dead || e.st === 'spawn' || e.st === 'camp' || e.st === 'roar' || e.broke > 0 || e.pimm > 0)
     return;
   e.post = Math.min(e.pmax, e.post + n * e.pres * (e.bf > 0 ? 0.75 : 1));
-  e.pT = 2.4;
+  e.pT = e.postWait ?? 2.4;
   if (e.post >= e.pmax) breakFoe(e);
 }
 function breakFoe(e) {
@@ -71,7 +71,7 @@ function tickPost(e, dt) {
   }
   if (e.pimm > 0) e.pimm -= dt;
   if ((e.pT -= dt) <= 0 && e.post > 0)
-    e.post = Math.max(0, e.post - e.pmax * (e.boss ? 0.05 : 0.1) * dt);
+    e.post = Math.max(0, e.post - (e.postBack ?? e.pmax * (e.boss ? 0.05 : 0.1)) * dt);
 }
 export function weak(e) {
   if (e.dead || e.st === 'spawn' || G.t - (e.wkT ?? -9) < 1.6) return;
@@ -113,8 +113,9 @@ export function sever(e, dir) {
     (1 + 0.05 * (G.round - 1)) *
     (G.buff?.aura || 1) *
     (P.maura || 1);
-  auraFly(x, 1.3 * s, z, gainAura(base * 2));
-  damage(e, ((b ? 0.12 : 0.5) * e.max) / (e.st === 'stun' ? 1.35 : 1), {
+  if (!G.duel) auraFly(x, 1.3 * s, z, gainAura(base * 2));
+  // a Host (e.severKills) dies to its Sever; anything else loses half its health, a boss an eighth
+  damage(e, e.severKills ? e.hp + 1 : ((b ? 0.12 : 0.5) * e.max) / (e.st === 'stun' ? 1.35 : 1), {
     raw: 1,
     fatal: 1,
     big: 1,

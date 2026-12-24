@@ -1,6 +1,7 @@
 // "Your build": every keepsake and charm taken, weapons, stats, favours and ailments in one pause screen (Tab, or from the pause menu)
 import { $ } from '../core/core.js';
 import { G, P, S, mouse } from '../core/state.js';
+import { save as SAVE } from '../progression/progress.js';
 import { byId } from '../player/upgrades.js';
 import { STATS, AFFIX, TIER_C } from '../player/weapons.js';
 import {
@@ -34,7 +35,7 @@ const move = (ic, t) => {
     d = i > 0 ? t.slice(i + 1).trim() : '';
   return `<li><span class="ico">${svg(ic)}</span><span><b>${esc(n)}</b> ${esc(d)}</span></li>`;
 };
-function keeps() {
+export function keeps() {
   const ks = Object.keys(S.U)
     .filter((i) => S.U[i] > 0 && byId(i))
     .map(byId)
@@ -49,7 +50,7 @@ function keeps() {
         .join('')
     : '<p class="none">Nothing taken yet. A keepsake is offered after every wave.</p>';
 }
-function weapons() {
+export function weapons() {
   return weaps()
     .map((w) => {
       const f = w.own ? null : P.found,
@@ -68,7 +69,7 @@ function weapons() {
     })
     .join('');
 }
-function stats() {
+export function stats() {
   const ws = weaps();
   return Object.keys(STATS)
     .map(
@@ -82,7 +83,7 @@ function effects() {
     o = [];
   if (q)
     o.push(
-      `<li class="${q.on ? '' : 'dim'}"><span class="ico">${gi('scroll-unfurled')}</span><span><b>Gary's quest</b> ${q.on ? (q.rolled ? 'failed, you rolled' : `${Math.min(q.need, G.kills - q.k0)} of ${q.need} kills without rolling`) : 'starts next wave'}. Reward ${q.rew} Aura.</span></li>`,
+      `<li class="${q.on ? '' : 'dim'}"><span class="ico">${gi('scroll-unfurled')}</span><span><b>Gary's quest</b> ${q.on ? (q.rolled ? 'failed, you rolled' : `${Math.min(q.need, G.kills - q.k0)} of ${q.need} kills without rolling`) : 'starts next wave'}. Reward ${q.rew} XP.</span></li>`,
     );
   for (const t of G.bl || []) {
     const [ic, bad] = favIcon(t);
@@ -109,7 +110,7 @@ export function draw() {
   const n = Object.keys(S.U).filter((i) => S.U[i] > 0 && byId(i)).length;
   $('bsub').innerHTML =
     esc(
-      `${P.hero.name}, wave ${G.round}. ${n} keepsake${n === 1 ? '' : 's'}, ${P.aura || 0} Aura.`,
+      `${P.hero.name}, wave ${G.round}. ${n} keepsake${n === 1 ? '' : 's'}, level ${SAVE.lvl}, ${P.aura || 0} XP.`,
     ) +
     ' ' +
     matsHTML() +

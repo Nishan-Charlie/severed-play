@@ -4,6 +4,7 @@ import { bus } from '../core/events.js';
 const KEY = 'severed.save',
   blank = {
     best: {},
+    top: null, // the highest score: { score, hero, wave }
     kills: 0,
     bosses: {},
     broken: 0,
@@ -13,7 +14,9 @@ const KEY = 'severed.save',
     seen: [],
     met: {},
     foes: {},
-    aura: 0,
+    aura: 0, // XP in the bar
+    lvl: 1,
+    pts: 0, // levels not yet spent on a stat
     heroStats: {},
     mats: {},
     wlv: {},
@@ -25,6 +28,19 @@ try {
   s = { ...blank, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
   const old = JSON.parse(localStorage.getItem('severed.best') || 'null');
   if (old && !Object.keys(s.best).length) s.best = old;
+  // chests once had four tiers (0-3), now five: the best tier found of each weapon moves to its new name
+  if (s.tiers !== 5)
+    for (const i in s.seenWeapons) s.seenWeapons[i] = [0, 1, 2, 4][s.seenWeapons[i]] ?? 0;
+  s.tiers = 5;
+  // XP used to be one total to spend. Bars and levels begin again from nothing; the old save is kept beside the new one
+  if (s.levels !== 1) {
+    const was = localStorage.getItem(KEY);
+    Object.assign(s, { aura: 0, lvl: 1, pts: 0, heroStats: {}, levels: 1 });
+    if (!/[?&](duel|arena|stage)\b/.test(location.search)) {
+      if (was) localStorage.setItem(KEY + '.before-levels', was);
+      localStorage.setItem(KEY, JSON.stringify(s));
+    }
+  }
 } catch {}
 export const save = s;
 let heroes = [],
@@ -43,6 +59,7 @@ export function begin(list, f) {
 }
 // Call after anything that could unlock a hero
 export function note(f) {
+  if (G.duel) return; // the test chamber never touches the saved game
   f(s);
   store();
   for (const h of heroes)
@@ -63,12 +80,41 @@ export function meet(type) {
 export const reached = () =>
   note((s) => {
     s.best[G.hero] = Math.max(s.best[G.hero] || 0, G.round);
+    const score = Math.round(G.score || 0);
+    if (score > (s.top?.score || 0)) s.top = { score, hero: G.hero, wave: G.round };
   });
-// the hub: Aura banked between runs, and which weapons and keepsakes have been found (save.seenWeapons[id] = best tier; save.seenItems = ids)
-export const bankAura = (n) =>
-  note((d) => {
-    d.aura = Math.max(0, (d.aura || 0) + Math.round(n || 0));
-  });
+/* XP fills a bar, saved as it is earned. A full bar becomes a level, what is left over starts the next one, and each level is
+   a point for the Mirror in the hub. Nothing is banked or lost on death. P.aura is the XP in the bar: folk who take XP as
+   payment take it from there and never from a level. */
+export const xpNeed = (lvl) => Math.round((400 * 1.17 ** (lvl - 1)) / 5) * 5; // from this level to the next
+// where a total of XP stands: the level, what is in its bar and how long that bar is
+export function levelAt(total) {
+  let lvl = 1,
+    xp = total;
+  while (xp >= xpNeed(lvl)) xp -= xpNeed(lvl++);
+  return { lvl, xp, need: xpNeed(lvl) };
+}
+export function xpTotal() {
+  if (G.duel) return G.duel.xp;
+  let n = s.aura;
+  for (let i = 1; i < s.lvl; i++) n += xpNeed(i);
+  return n;
+}
+Object.defineProperty(P, 'aura', {
+  configurable: true,
+  enumerable: true,
+  get: () => (G.duel ? G.duel.xp : s.aura || 0),
+  set(v) {
+    note((d) => {
+      d.aura = Math.max(0, Math.round(v || 0));
+      while (d.aura >= xpNeed(d.lvl)) {
+        d.aura -= xpNeed(d.lvl++);
+        d.pts++;
+      }
+    });
+  },
+});
+// which weapons and keepsakes have been found (save.seenWeapons[id] = best tier; save.seenItems = ids)
 export const seeWeapon = (w) => {
   if (!w?.id || (s.seenWeapons || (s.seenWeapons = {}))[w.id] >= (w.tier || 0)) return;
   note((d) => {

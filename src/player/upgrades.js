@@ -1,8 +1,7 @@
 /* Upgrades. Add an entry here for one every hero can find, or to a hero's own file.
    [id, name, kind (common|rare|cursed), max stacks, text, {apply(), on:{kill,perfect,parry,damage}}] */
 import { P, S, G, has, register } from '../core/state.js';
-import { heal, burst } from '../combat/combat.js';
-import { TEAL } from '../core/core.js';
+import { heal, burst, auto } from '../combat/combat.js';
 export const GENERAL = [
   ['might', 'Whetstone', 'common', 99, 'You deal 15% more damage.'],
   [
@@ -49,7 +48,7 @@ export const GENERAL = [
     'rare',
     3,
     'A perfect dodge bursts around you for 45 damage.',
-    { on: { perfect: (e, n) => burst(P.pos.x, P.pos.z, 4, 45 * n, 0xff9a3a) } },
+    { on: { perfect: (e, n) => auto(() => burst(P.pos.x, P.pos.z, 4, 45 * n, 0xff9a3a)) } },
   ],
   [
     'toll',
@@ -57,7 +56,7 @@ export const GENERAL = [
     'rare',
     3,
     'A parry also strikes everything close for 40 damage.',
-    { on: { parry: (e, n) => burst(P.pos.x, P.pos.z, 3.6, 40 * n, 0xffe9b0) } },
+    { on: { parry: (e, n) => auto(() => burst(P.pos.x, P.pos.z, 3.6, 40 * n, 0xffe9b0)) } },
   ],
   [
     'bleedE',

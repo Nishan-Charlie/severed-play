@@ -14,6 +14,7 @@ import './weapons/weaponsFirst.js';
 import './weapons/weaponsClassic.js';
 import './weapons/weaponsRare.js';
 import './weapons/weaponsJoke.js';
+import './weapons/weaponsElemental.js';
 export {
   STATS,
   GRADE,
@@ -22,6 +23,9 @@ export {
   TIER,
   TIER_C,
   rollTier,
+  odds,
+  inside,
+  rollInside,
   makeWeapon,
   dress,
   packWeapon,

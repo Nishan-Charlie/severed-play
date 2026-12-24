@@ -1,8 +1,8 @@
 /* Endless waves. Five waves make an area: four of hunting parties, then a boss. Every wave is a chamber on a new map,
    reached through a gate (paths.js); all chambers of an area share its region.
    Parties arrive one after another from different directions, so there is always a moment to split them. */
-import { rnd, pickOne, TAU, V, dist } from '../core/core.js';
-import { G, P, L, S, has } from '../core/state.js';
+import { rnd, pickOne, TAU } from '../core/core.js';
+import { G, P, L, has } from '../core/state.js';
 import {
   newWorld,
   makeArena,
@@ -15,16 +15,18 @@ import {
   biomeIndex,
   REGIONS,
   areaName,
-  bounds,
   room,
   roomSpawn,
 } from '../world/world.js';
 import { mixSeed } from '../world/rooms.js';
 import { spawn, TYPES, TRAITS, removeFoe, bossIntro } from '../enemies/enemies.js';
-import { num, banner, fade, foeCard } from '../ui/ui.js';
+import { banner, fade, foeCard } from '../ui/ui.js';
 import { kill, sfx } from '../effects/fx.js';
 import { clearLoot, dropChest } from './loot.js';
-export const BOSSES = ['knight', 'witch']; // add a boss here once it exists in TYPES
+import { clearSkillsFx } from '../animation/projectiles.js';
+import { bossOf } from '../enemies/bosses/pool.js';
+import { WILD } from '../world/arenas/index.js';
+import { arenaKind } from '../world/arenas.js';
 // Banner voice: dry, online, short. [one, many] pairs so the verb agrees. Never the same line twice in a row.
 const JOIN = [
   ['{} joins the hunt', '{} join the hunt'],
@@ -79,7 +81,7 @@ export const DIAL = {
   party: (r) => Math.max(3.4, 6.2 - r * 0.16), // seconds between parties
   elite: (r) => (r < 3 ? 0 : Math.min(0.42, 0.06 + r * 0.022)),
   window: (r) => Math.min(90, 30 + Math.floor((r - 1) / 5) * 15),
-}; // seconds a wave keeps sending parties: 30 in the first area, +15 per area, never past 90. Kill fast and more come, so more Aura
+}; // seconds a wave keeps sending parties: 30 in the first area, +15 per area, never past 90. Kill fast and more come, so more XP
 export const HALF = new Set(['bat', 'gourd']),
   load = () => L.enemies.reduce((s, e) => s + (e.decoy ? 0 : HALF.has(e.type) ? 0.5 : 1), 0),
   wt = (k) => (HALF.has(k) ? 0.5 : 1);
@@ -89,6 +91,7 @@ export function clearField() {
   for (const h of L.haz) h.end();
   L.haz.length = 0;
   L.timers.length = 0;
+  clearSkillsFx();
   clearLoot();
 }
 const put = (x, z) => {
@@ -108,7 +111,7 @@ export function startWave(r) {
   G.hold = 0;
   G.between = false;
   G.granted = false;
-  G.boss = r % 5 === 0;
+  G.boss = !!G.only || r % 5 === 0;
   G.sub = r === 3;
   G.addT = 14;
   G.tokens = DIAL.attackers(r) + (has('wrath') ? 1 : 0);
@@ -144,17 +147,19 @@ export function startWave(r) {
     }
     G.fresh = false;
     if (G.boss || G.sub) arena(true);
-    phase(G.sub ? 5 : G.boss && r < 10 ? 6 : [4, 0, 1, 2, 3][r % 5], r % 5 === 1);
+    phase(
+      WILD[arenaKind(G)]?.phase ?? (G.sub ? 5 : G.boss && r < 10 ? 6 : [4, 0, 1, 2, 3][r % 5]),
+      r % 5 === 1 || !!G.only,
+    );
     G.boss ? boss(r) : G.sub ? sub(r) : hunt(r);
   };
   if (G.boss || G.sub || G.fresh) fade(enter);
   else enter();
 }
-// the first area ends with the Golden Idol, then the knight and the witch take turns; from the fourth boss wave on they come together
+// who it is comes from enemies/bosses/pool.js; two of them share the hall later on
 function boss(r) {
-  const n = r / 5 - 1,
-    two = n >= 3,
-    list = two ? BOSSES : [n ? BOSSES[(n - 1) % BOSSES.length] : 'idol'];
+  const { ids: list } = bossOf(G),
+    two = list.length > 1;
   if (!two && TYPES[list[0]].intro) {
     const e = spawn(list[0], home.x, home.z - 8);
     e.cd = 3.5;
@@ -189,16 +194,26 @@ const ROLE = {
   warden: 'F',
   bear: 'F',
   duelist: 'F',
+  mudling: 'F',
+  noonstalk: 'F',
+  knell: 'F',
+  cairnling: 'R',
+  ragmoth: 'D',
   bomber: 'R',
   caster: 'R',
   archer: 'R',
   hexer: 'R',
   gourd: 'D',
+  specter: 'D',
+  cinder: 'R',
+  jelly: 'D',
+  druid: 'R',
   bat: 'D',
   toad: 'D',
 };
 export const freshAt = (r) => Object.values(TYPES).filter((t) => t.from === r && !t.boss);
 export function compose(r) {
+  if (G.trial) return Array.from({ length: 4 }, () => G.trial).flat(); // ?foe=<id>: only those
   let b = DIAL.budget(r);
   const here = areaName(),
     mx = (t) => (typeof t.cap === 'function' ? t.cap(r) : t.cap),
@@ -388,7 +403,12 @@ export function stepWaves(dt) {
   }
   if (G.boss || G.sub) {
     if (!L.enemies.length) G.clear += dt;
-    else if (G.round >= 10 && (G.addT = (G.addT ?? 14) - dt) <= 0 && L.enemies.length < 4) {
+    else if (
+      G.round >= 10 &&
+      !WILD[bossOf(G).arena] &&
+      (G.addT = (G.addT ?? 14) - dt) <= 0 &&
+      L.enemies.length < 4
+    ) {
       G.addT = 16;
       from = rnd(TAU);
       for (let i = 0; i < 2 + (G.round >= 20); i++) {

@@ -3,7 +3,6 @@
    Never shown under window.__manual (tests and bots). Boot hook: main.js calls introBoot(). Everything here is fictional. */
 import { $ } from '../core/core.js';
 import * as PR from '../progression/progress.js';
-const NS = 'http://www.w3.org/2000/svg';
 const rng = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 // the Warden's lines. {x} wraps a teal highlight. One good joke each.
 export const SCRIPT = [

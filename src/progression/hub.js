@@ -1,8 +1,8 @@
 // The Last Connection: the walkable hub between runs, a cave sanctuary under the dead Internet.
 // A hand-shaped 30 m room built far from the endless map (so no chunk, prop or collider of the world can reach it) with the player's own hero walking in it.
-// Each station is a landmark you walk up to; press the talk key (T / A) to use it. Screens: Mirror of Clout (per-hero stats, bought with banked Aura), Forge (placeholder),
+// Each station is a landmark you walk up to; press the talk key (T / A) to use it. Screens: Mirror of Clout (per-hero stats, one for each level), Forge (placeholder),
 // Weapon Rack, Item Shelf (keepsakes + Archive), Armour Stand; the Altar, Badge Wall, Hero Mirror, Gate and the talking NPCs reuse what the game already has.
-// Hooks from main.js: enter() leave() step(dt) view(cp,ct) key(e) back() interact() near() hooks{run,hero}; progress.js keeps the bank (save.aura) and what was found.
+// Hooks from main.js: enter() leave() step(dt) view(cp,ct) key(e) back() interact() near() hooks{run,hero}; progress.js keeps the XP total (save.aura) and what was found.
 import RAPIER from 'rapier';
 import {
   THREE,
@@ -66,19 +66,16 @@ const save = PR.save,
   labels = new Map(),
   moteM = [];
 let motes = null;
-/* ── numbers: the Souls-like cost of the next stat level, steeper each time (about 400 for the first, about 9000 for the 21st) ── */
-export const levelCost = (n) => Math.round((400 * 1.17 ** Math.max(0, n)) / 5) * 5;
+/* ── numbers: each level (progress.js) is one point, and a point raises one stat of one hero ── */
 export const heroLv = (id) => ({
   vig: 0,
   end: 0,
   str: 0,
   dex: 0,
-  int: 0,
   arc: 0,
   ...(save.heroStats?.[id] || {}),
 });
 export const totalLv = (id) => Object.values(heroLv(id)).reduce((a, b) => a + b, 0);
-export const bankAura = PR.bankAura;
 // stats apply at the start of a run: the hero's own numbers plus every level bought at the Mirror of Clout
 export function applyStats() {
   const h = P.hero;
@@ -102,8 +99,7 @@ const EFFECT = {
   end: '+4 stamina per level, and it refills faster',
   str: 'Strong weapons and heavy blows hit harder',
   dex: 'Fast weapons and quick swings hit harder',
-  int: 'Magic weapons and charms hit harder',
-  arc: 'Ailments build faster, and chests roll better',
+  arc: 'Magic weapons and charms hit harder, ailments build faster, and chests roll better',
 };
 
 /* ── the places ── */
@@ -328,9 +324,9 @@ function screenTex(lines, col = '#4fe0d2', bg = '#07121a', noise = 0) {
     }
     g.fillStyle = col;
     g.textAlign = 'center';
-    g.font = 'bold 24px monospace';
+    g.font = 'bold 24px Grenze, Georgia, serif';
     lines.forEach((l, i) => {
-      g.font = (i ? '14px' : 'bold 26px') + ' monospace';
+      g.font = (i ? '14px' : 'bold 26px') + ' Grenze, Georgia, serif';
       g.fillText(l, w / 2, h / 2 - (lines.length - 1) * 12 + i * 26);
     });
     g.fillStyle = '#0006';
@@ -1104,7 +1100,8 @@ function promptStep() {
   }
 }
 export function refresh() {
-  $('hubaura').textContent = fmt(save.aura || 0);
+  $('hubaura').textContent = `Level ${save.lvl}`;
+  $('hubxp').textContent = `${fmt(save.aura)} / ${fmt(PR.xpNeed(save.lvl))} XP`;
   $('hubrc').textContent = fmt(save.receipts || 0);
   $('hubwho').textContent = P.hero ? `${P.hero.name} ${P.hero.title || ''}` : '';
 }
@@ -1114,22 +1111,22 @@ const SCR = {
     const h = P.hero,
       L = heroLv(h.id),
       n = totalLv(h.id),
-      cost = levelCost(n),
-      bank = save.aura || 0;
+      left = save.pts,
+      more = PR.xpNeed(save.lvl) - save.aura;
     $('hh').textContent = 'Mirror of Clout';
     $('hsub').innerHTML =
-      `${esc(h.name)} ${esc(h.title || '')}. Level <b>${10 + n}</b>. Aura banked <b>${fmt(bank)}</b>.`;
+      `${esc(h.name)} ${esc(h.title || '')}. Level <b>${save.lvl}</b>. Points to spend <b>${left}</b>.`;
     $('hbody').innerHTML =
-      `<p class="hnote">Every level costs more than the last, whichever stat you raise. Levels belong to ${esc(h.name)} and apply at the start of every run. Aura you carry out of a run is banked here.</p><div class="cl">${Object.keys(
+      `<p class="hnote">Each level gives one point, and a point raises one stat. A stat belongs to the hero you raise it for, and counts from the start of every run. ${esc(h.name)} has used ${n}.</p><div class="cl">${Object.keys(
         STATS,
       )
         .map((k) => {
           const b = h.stats?.[k] ?? 10,
             v = b + L[k];
-          return `<div class="cr"><div class="cn"><b>${STATS[k][0]}</b><small>${EFFECT[k]}</small></div><div class="cv"><span>${v}</span><i>→</i><span class="nx">${v + 1}</span></div><button class="seal cb${bank < cost ? ' off' : ''}" data-k="${k}" aria-disabled="${bank < cost}" aria-label="${STATS[k][0]}: raise to ${v + 1} for ${fmt(cost)} Aura${bank < cost ? ', not enough Aura yet' : ''}">${fmt(cost)} <small>Aura</small></button></div>`;
+          return `<div class="cr"><div class="cn"><b>${STATS[k][0]}</b><small>${EFFECT[k]}</small></div><div class="cv"><span>${v}</span><i>→</i><span class="nx">${v + 1}</span></div><button class="seal cb${left ? '' : ' off'}" data-k="${k}" aria-disabled="${!left}" aria-label="${STATS[k][0]}: raise to ${v + 1} for one point${left ? '' : ', no points yet'}">1 <small>point</small></button></div>`;
         })
         .join('')}</div>
-   <p class="hfoot">${bank < cost ? `The mirror wants ${fmt(cost - bank)} more Aura.` : 'The mirror waits.'} Next level costs <b>${fmt(cost)}</b>; the twentieth-and-first will cost <b>${fmt(levelCost(20))}</b>.</p>`;
+   <p class="hfoot"><b>${fmt(more)}</b> more XP to level <b>${save.lvl + 1}</b>. Each bar is longer than the last.</p>`;
   },
   forge() {
     $('hh').textContent = 'The Forge';
@@ -1155,7 +1152,7 @@ const SCR = {
       const f = w.id in sw,
         tc = TIER_C[sw[w.id]] || '#efe4cc';
       return f
-        ? `<div class="wk" data-info="${esc(w.name)}: ${esc(w.kind || 'weapon')}. Best found: ${TIER[sw[w.id]] || 'Normal'}, ${fmt(wk[w.id] || 0)} kills." style="--c:${tc}"><span class="wt">${gicon(w.id) || '<b>?</b>'}</span><b>${esc(w.name)}</b><small>${esc(w.kind || '')}</small><em>Best: ${TIER[sw[w.id]] || 'Normal'}</em><em>${fmt(wk[w.id] || 0)} kills</em></div>`
+        ? `<div class="wk" data-info="${esc(w.name)}: ${esc(w.kind || 'weapon')}. Best found: ${TIER[sw[w.id]] || 'Common'}, ${fmt(wk[w.id] || 0)} kills." style="--c:${tc}"><span class="wt">${gicon(w.id) || '<b>?</b>'}</span><b>${esc(w.name)}</b><small>${esc(w.kind || '')}</small><em>Best: ${TIER[sw[w.id]] || 'Normal'}</em><em>${fmt(wk[w.id] || 0)} kills</em></div>`
         : `<div class="wk lock" data-info="Not found yet. Weapons turn up in chests and as drops; every one you find is added here."><span class="wt">${gicon(w.id) || '<b>?</b>'}</span><b>? ? ?</b><small>Not found yet</small></div>`;
     }).join('')}</div>`;
   },
@@ -1229,12 +1226,10 @@ function flaskRowHTML() {
 }
 function raise(k) {
   if (!ui) return;
-  const h = P.hero,
-    n = totalLv(h.id),
-    c = levelCost(n);
-  if ((save.aura || 0) < c) return sfx.click();
+  const h = P.hero;
+  if (!save.pts) return sfx.click();
   PR.note((d) => {
-    d.aura -= c;
+    d.pts--;
     const o = d.heroStats || (d.heroStats = {});
     (o[h.id] || (o[h.id] = {}))[k] = (o[h.id][k] || 0) + 1;
   });
@@ -1544,8 +1539,6 @@ hub.back = back;
 hub.interact = interact;
 hub.near = near;
 hub.talked = talked;
-hub.bankAura = bankAura;
-hub.levelCost = levelCost;
 hub.applyStats = applyStats;
 hub.isActive = isActive;
 hub.ST = ST;

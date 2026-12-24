@@ -1,5 +1,6 @@
 // One enemy's life: spawn, death, stun and wake, and stepEnemy, the camp > alert > idle > wind > act > winded loop run every frame.
-import { THREE, V, TAU, rnd, pickOne, clamp, damp, angd, dist, yawTo, RED } from '../core/core.js';
+import { THREE, V, TAU, clamp, damp, angd, dist, yawTo, RED } from '../core/core.js';
+import { random, randomStep, rnd, pickOne, diceOf } from '../core/random.js';
 import { figure, pose, SW, kick } from '../animation/models.js';
 import { puff, sparks, ringFx, telegraph, kill, sfx } from '../effects/fx.js';
 import { G, P, L, shake } from '../core/state.js';
@@ -103,7 +104,7 @@ export function spawn(type, x, z, { elite = null, squad = null, yaw = 0 } = {}) 
     !elite &&
     ['grunt', 'spear', 'shield', 'duelist'].includes(type) &&
     G.round >= 5 &&
-    Math.random() < 0.14 &&
+    random() < 0.14 &&
     !L.enemies.some((o) => o.role === 'banner')
   )
     e.role = 'banner';
@@ -192,7 +193,7 @@ export function begin(e, name) {
   e.atk = a;
   e.an = name;
   e.st = 'wind';
-  e.t = 0;
+  e.t = e.wq = 0;
   e.hitP = false;
   e.hl = undefined;
   if (a.kind === 'leap') {
@@ -212,9 +213,10 @@ export function begin(e, name) {
   if (e.tele) e.tele.material.uniforms.g.value = pry(a) ? 1 : 0;
 }
 export function stepEnemy(e, dt) {
+  diceOf(e);
   const p = e.body.translation();
   e.pos.set(p.x, Math.max(0, p.y - e.off), p.z);
-  if (!e._met && e.st !== 'spawn' && e.st !== 'camp') {
+  if (!e._met && !G.duel && e.st !== 'spawn' && e.st !== 'camp') {
     e._met = true;
     if (meet(e.type) && TYPES.propertyIsEnumerable(e.type))
       toast(e.name, 'card activated in Enemy Catalog');
@@ -323,11 +325,16 @@ export function stepEnemy(e, dt) {
     case 'stun':
       e.t -= dt * 2;
       f.crouch = 0.8;
-      if (Math.random() < 0.2) sparks(1, e.pos.x, f.s * 2, e.pos.z, 0xffe07a, { spd: 3 });
+      if (randomStep() < 0.2) sparks(1, e.pos.x, f.s * 2, e.pos.z, 0xffe07a, { spd: 3 });
       if (e.t <= 0) {
         e.st = 'idle';
         e.cd = 0.4;
       }
+      break;
+    case 'flee': // runs from the hero and never fights again (the duel, when its Host dies without a Sever)
+      e.yaw = to + Math.PI;
+      vx = Math.sin(e.yaw) * e.spd * 1.3;
+      vz = Math.cos(e.yaw) * e.spd * 1.3;
       break;
     case 'winded': {
       const q = e.t / e.restT;
@@ -335,7 +342,7 @@ export function stepEnemy(e, dt) {
       arm = null;
       f.crouch = 0.86;
       k = 8;
-      if (Math.random() < dt * 7)
+      if (randomStep() < dt * 7)
         puff(1, e.pos.x, 1.7 * f.s, e.pos.z, 0xffffff, {
           spd: 0.8,
           up: 1,
@@ -427,7 +434,7 @@ export function stepEnemy(e, dt) {
               !ATK[n].nolist,
           );
           if (l.length) {
-            begin(e, l.includes('mend') && Math.random() < 0.6 ? 'mend' : pickOne(l));
+            begin(e, l.includes('mend') && random() < 0.6 ? 'mend' : pickOne(l));
             break;
           }
         }
@@ -453,7 +460,7 @@ export function stepEnemy(e, dt) {
             e.side *= -1;
             vx = vz = 0;
           }
-          if (Math.random() < dt * 0.25) e.side *= -1;
+          if (randomStep() < dt * 0.25) e.side *= -1;
         }
       }
       // unstick: sidestep if pinned on a corner, vault back in if walled off entirely
@@ -485,6 +492,8 @@ export function stepEnemy(e, dt) {
       const a = e.atk,
         w = windT(a) / slow,
         q = e.t / w;
+      e.wq = Math.min(1, q); // how far the warning has run, and how long it lasts: puppets animate by these
+      e.wt = w;
       if (a.dly && q > 0.8) {
         if (e.hl === undefined) e.hl = rnd(0.28, 0.55);
         if (e.hl > 0) {
@@ -493,7 +502,7 @@ export function stepEnemy(e, dt) {
         }
       }
       if (a.dmg > 0) {
-        const gl = (Math.sin(G.t * 26) * 0.5 + 0.5) * Math.min(1, q * 4);
+        const gl = (Math.sin(G.t * 26) * 0.5 + 0.5) * Math.min(1, q * 4) * (f.puppet ? 0.42 : 1); // a puppet says it with its body too
         if (pry(a)) f.m.emissive.setRGB(0.75 * gl, 0.55 * gl, 0.02 * gl);
         else f.m.emissive.setRGB(0.8 * gl, 0.04 * gl, 0);
         e.glow = 1;
@@ -545,7 +554,7 @@ export function stepEnemy(e, dt) {
           true,
         );
       }
-      if (a.kind && a.kind !== 'leap' && Math.random() < 0.5)
+      if (a.kind && a.kind !== 'leap' && randomStep() < 0.5)
         puff(
           1,
           e.pos.x + Math.sin(e.yaw) * 0.8,
@@ -710,8 +719,7 @@ export function stepEnemy(e, dt) {
           orb(e, SO2.face, D(e, a.dmg));
         }
       } else if (e.t > 0.2 + a.rec / slow) {
-        if (a.next && P.st !== 'dead' && (a.next !== 'late' || Math.random() < 0.7))
-          begin(e, a.next);
+        if (a.next && P.st !== 'dead' && (a.next !== 'late' || random() < 0.7)) begin(e, a.next);
         else {
           e.st = 'idle';
           if (e.boss) e.cd = rnd(0.3, 0.9) * (e.rage ? 0.65 : 1);

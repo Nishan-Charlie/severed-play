@@ -11,7 +11,9 @@ import {
   RB,
   seeThrough,
   peek,
+  unindex,
 } from '../core/core.js';
+import { skin } from '../surface/skin.js';
 import { puff, ringFx } from '../effects/fx.js';
 import { U } from './air.js';
 import { PLAZA } from './worldPhysics.js';
@@ -31,9 +33,10 @@ const raw = await fetch('assets/props.json')
 function baked(n) {
   if (bakedG[n]) return bakedG[n];
   const d = raw[n],
-    p = b64(d.p, Int16Array),
-    nn = b64(d.n, Int8Array),
-    c = b64(d.c, Uint8Array),
+    I = d.i && b64(d.i, Uint16Array), // stored indexed (tools/optimize_baked.mjs), expanded back to triangles here
+    p = unindex(b64(d.p, Int16Array), I, 3),
+    nn = unindex(b64(d.n, Int8Array), I, 3),
+    c = unindex(b64(d.c, Uint8Array), I, 3),
     g = new THREE.BufferGeometry(),
     q = new THREE.Color(),
     C = new Float32Array(c.length);
@@ -294,6 +297,7 @@ function fadeable(m) {
   return m;
 }
 for (const m of [paint, mB, mR, mL, mT, ink, inkLeaf]) fadeable(m);
+for (const m of [paint, mB, mR, mL, mT]) skin(m, 'world'); // worn pixel texture (src/surface/)
 const MX = new THREE.Matrix4(),
   QT = new THREE.Quaternion(),
   EU = new THREE.Euler(),

@@ -1,19 +1,8 @@
 // Vesper: real spells cost health; shards left by her bolts give it back
-import { THREE, scene, rnd, dist, yawTo, TAU, TEAL } from '../core/core.js';
-import { puff, sparks, arcFx, ringFx, sfx } from '../effects/fx.js';
-import { G, P, L, has, shake } from '../core/state.js';
-import {
-  hit,
-  sweep,
-  burst,
-  shoot,
-  thrown,
-  bolt,
-  near,
-  foes,
-  flash,
-  heal,
-} from '../combat/combat.js';
+import { THREE, scene, rnd, dist, yawTo } from '../core/core.js';
+import { puff, sparks, arcFx, sfx } from '../effects/fx.js';
+import { G, P, L, has } from '../core/state.js';
+import { hit, sweep, burst, shoot, thrown, bolt, near, foes, heal } from '../combat/combat.js';
 import { num } from '../ui/ui.js';
 import { solid } from '../world/world.js';
 const VI = 0xc58bff,
@@ -76,8 +65,8 @@ export default {
       'A crescent that flies out, turns, and cuts again on its way back.',
     ],
   },
-  stats: { vig: 8, end: 9, str: 7, dex: 10, int: 16, arc: 12 },
-  grades: { int: 'B' },
+  stats: { vig: 8, end: 9, str: 7, dex: 10, arc: 16 },
+  grades: { arc: 'B' },
   cost: { light: 6, heavy: 10, special: 0 },
   badge: { special: () => shards.length || '', heavy: () => EL[(P.elem || 0) % 3][2] },
   reset() {

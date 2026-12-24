@@ -6,10 +6,21 @@
 <meta name="claude:search" content="Severed is a 3D action roguelike for keyboard and mouse with an inked, storybook look. Pick one of five heroes (katana, great sword, mage, archer, gunslinger), explore ruined meadows, split enemy camps using walls, and survive endless waves with a boss every fifth. Choose one of three upgrades after each wave. Similar in spirit to classic top-down adventure games, souls-like boss fights and survivor roguelites.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preload" href="assets/fonts/Grenze.ttf" as="font" type="font/ttf" crossorigin>
+<!-- the big models start downloading with the page, not after the hundred-odd modules that ask for them
+     (skinned.js via animation/glb.js, sceneryKit.js, gear.js, bossFigures.js); keep these paths in step with those files -->
+<link rel="preload" href="assets/heroes/ren.min.glb" as="fetch" crossorigin>
+<link rel="preload" href="assets/props.json" as="fetch" crossorigin>
+<link rel="preload" href="assets/arsenal.json" as="fetch" crossorigin>
+<link rel="preload" href="assets/chests.json" as="fetch" crossorigin>
+<link rel="preload" href="assets/weapons.json" as="fetch" crossorigin>
+<link rel="preload" href="assets/bosses.json" as="fetch" crossorigin>
+<link rel="preload" href="assets/foes.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/title.css">
 <link rel="stylesheet" href="css/meta.css">
 <link rel="stylesheet" href="css/intro.css">
 <link rel="stylesheet" href="css/cards.css">
+<link rel="stylesheet" href="css/chest.css">
 <link rel="stylesheet" href="css/glyphs.css">
 <link rel="stylesheet" href="css/tutorial.css">
 <link rel="stylesheet" href="css/quests.css">
@@ -24,23 +35,169 @@
 </defs></svg>
 
 <div id="hud">
-  <div id="hurt"></div><div id="doom"></div><div id="roll"><div class="rwin"><div id="reel"></div><i class="needle"></i></div><h2 id="rsay"></h2><p id="rname"></p><p id="raura"></p></div>
+  <div id="hurt"></div><div id="doom"></div>
 <div id="died" aria-live="assertive"><svg viewBox="0 0 120 140" aria-hidden="true"><defs><radialGradient id="bone" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#efe4cc"/><stop offset=".65" stop-color="#bfae8e"/><stop offset="1" stop-color="#6e604c"/></radialGradient></defs><path fill="url(#bone)" stroke="#1a0e10" stroke-width="3" d="M60 6C30 6 10 28 10 56c0 17 7 28 16 35v14c0 5 4 8 9 8h4v-10h7v12h9v-12h10v12h9v-12h7v10h4c5 0 9-3 9-8V91c9-7 16-18 16-35C110 28 90 6 60 6z"/><path fill="#140a0c" d="M26 60c0-10 8-15 17-14 9 1 12 8 11 16-1 9-8 14-17 13-7-1-11-7-11-15zM94 60c0-10-8-15-17-14-9 1-12 8-11 16 1 9 8 14 17 13 7-1 11-7 11-15zM60 76l-7 14h14z"/><path fill="none" stroke="#5a4a3a" stroke-width="2" d="M70 12l-6 14 7 9-4 10M30 32l8 6"/><circle cx="40" cy="61" r="3" fill="#c3172b"/><circle cx="80" cy="61" r="3" fill="#c3172b"/></svg><h1>You are dead</h1></div><div id="nums"></div>
   <svg id="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15"/><circle id="ringv" cx="20" cy="20" r="15" pathLength="100"/></svg>
-  <div id="vit"><div id="hpwrap"><span id="hpico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.3-9.4C1.4 8 3.6 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.8 1.3-1.7 2.9-2.8 4.9-2.8 3.5 0 5.7 3.5 4.4 7.1C19.5 16.4 12 21 12 21z"/></svg></span><div id="hpbar"><i id="hpl"></i><i id="hpf"></i><i id="hpt"></i><b id="hpn"></b></div></div><div id="aura"><div class="amed"><svg class="aring" viewBox="0 0 44 44" aria-hidden="true"><circle class="bg" cx="22" cy="22" r="19"/><circle id="aringv" cx="22" cy="22" r="19" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><span id="aico"></span></div><div class="atx"><span id="auran"></span><small id="anext"></small></div><em id="amult"></em></div><div id="flasks"></div><div id="sp"></div><div id="bufs"></div><div id="ail"></div></div><p id="dps"></p><p id="wep"></p><div id="ptr"><svg viewBox="0 0 24 24"><path d="M3 10a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v10H3zM3 12h18M10 12v4h4v-4"/></svg><b id="ptrt"></b></div>
+  <div id="vit"><div id="hpwrap"><span id="hpico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.3-9.4C1.4 8 3.6 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.8 1.3-1.7 2.9-2.8 4.9-2.8 3.5 0 5.7 3.5 4.4 7.1C19.5 16.4 12 21 12 21z"/></svg></span><div id="hpbar"><i id="hpl"></i><i id="hpf"></i><i id="hpt"></i><b id="hpn"></b></div></div><div id="aura"><div class="amed"><svg class="aring" viewBox="0 0 44 44" aria-hidden="true"><circle class="bg" cx="22" cy="22" r="19"/></svg><span id="aico"></span></div><div class="atx"><span class="xptop"><span id="auran"></span><b id="xppts"></b></span><span id="xpbar"><i id="xpfill"></i></span><small id="anext"></small></div><em id="amult"></em></div><div id="flasks"></div><div id="sp"></div><div id="bufs"></div><div id="ail"></div></div><p id="dps"></p><p id="wep"></p><div id="ptr"><svg viewBox="0 0 24 24"><path d="M3 10a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v10H3zM3 12h18M10 12v4h4v-4"/></svg><b id="ptrt"></b></div>
   <div id="clock"><b id="clockt"></b><span id="clocks"></span></div>
   <div id="boss"><h3></h3><div class="bbar"><i id="bl"></i><i id="bh"></i><b id="bn"></b></div></div>
-  <div id="map"><canvas id="mini" width="184" height="184"></canvas><p id="wave"></p><p id="left"></p></div>
+  <div id="map"><canvas id="mini" width="184" height="184"></canvas><p id="wave"></p><div id="runstats" aria-live="polite"><span class="rs-score"><small>Score</small><b id="scoren">0</b></span><span class="rs-kills"><small>Kills</small><b id="killsn">0</b></span><span class="rs-flaw" id="flawbox"><small>Flawless</small><b id="flawlessn">0</b></span></div><p id="left"></p></div>
   <div id="slots"></div><div id="pips"></div>
   <div id="npcm"></div><div id="nbuf"></div>
   <div id="ban"><h2></h2><p></p></div><div id="foe" aria-live="polite"></div>
 </div>
 
 <section id="title" class="screen on">
+  <div id="title-scene" aria-hidden="true">
+    <!-- Drifting cel-shaded clouds reacting to live wind -->
+    <div class="t-cloud c1"></div>
+    <div class="t-cloud c2"></div>
+    <div class="t-cloud c3"></div>
+    <div class="t-cloud c4"></div>
+  </div>
+
+  <!-- Server room environment revealed by the Easter egg glitch -->
+  <div class="t-server-room" aria-hidden="true">
+    <div class="sr-ceiling"></div>
+    <div class="sr-racks left">
+      <div class="sr-rack">
+        <div class="sr-unit"><i></i><i class="alt"></i></div>
+        <div class="sr-unit"><i></i></div>
+        <div class="sr-unit"><i class="warn"></i><i></i></div>
+        <div class="sr-unit"><i></i><i class="alt"></i><i></i></div>
+        <div class="sr-unit"><i></i></div>
+        <div class="sr-unit"><i></i><i class="alt"></i></div>
+        <div class="sr-unit"><i></i></div>
+        <div class="sr-unit"><i class="warn"></i><i class="alt"></i></div>
+        <div class="sr-unit"><i></i><i></i></div>
+        <div class="sr-unit"><i></i></div>
+      </div>
+      <div class="sr-rack">
+        <div class="sr-unit"><i class="alt"></i><i></i></div>
+        <div class="sr-unit"><i></i><i></i></div>
+        <div class="sr-unit"><i></i></div>
+        <div class="sr-unit"><i class="warn"></i><i></i></div>
+        <div class="sr-unit"><i></i><i class="alt"></i></div>
+        <div class="sr-unit"><i></i></div>
+        <div class="sr-unit"><i></i><i class="alt"></i></div>
+        <div class="sr-unit"><i></i></div>
+        <div class="sr-unit"><i class="alt"></i></div>
+        <div class="sr-unit"><i></i><i></i></div>
+      </div>
+    </div>
+    <div class="sr-racks right">
+      <div class="sr-rack">
+        <div class="sr-unit"><i></i><i class="alt"></i></div>
+        <div class="sr-unit"><i class="warn"></i></div>
+        <div class="sr-unit"><i></i><i></i></div>
+        <div class="sr-unit"><i></i></div>
+        <div class="sr-unit"><i class="alt"></i><i></i></div>
+        <div class="sr-unit"><i></i></div>
+        <div class="sr-unit"><i></i><i class="warn"></i></div>
+        <div class="sr-unit"><i></i><i class="alt"></i></div>
+        <div class="sr-unit"><i></i></div>
+        <div class="sr-unit"><i></i><i></i></div>
+      </div>
+      <div class="sr-rack">
+        <div class="sr-unit"><i></i></div>
+        <div class="sr-unit"><i class="alt"></i><i></i></div>
+        <div class="sr-unit"><i></i><i></i></div>
+        <div class="sr-unit"><i class="warn"></i><i></i></div>
+        <div class="sr-unit"><i></i></div>
+        <div class="sr-unit"><i></i><i class="alt"></i></div>
+        <div class="sr-unit"><i></i></div>
+        <div class="sr-unit"><i class="alt"></i></div>
+        <div class="sr-unit"><i></i><i class="warn"></i></div>
+        <div class="sr-unit"><i></i></div>
+      </div>
+    </div>
+    <div class="sr-grid"></div>
+    <div class="sr-scanlines"></div>
+  </div>
+
+  <!-- Live wind ribbons, ash, embers & Matrix rain canvas -->
+  <canvas id="title-wind" aria-hidden="true"></canvas>
+
+  <!-- Diegetic cyber telemetry HUD -->
+  <div class="sr-hud tl" aria-hidden="true">SYS // SEVERED_OS v2.6<br>NODE: SERVER_ROOM_07<br>UPLINK: ACTIVE</div>
+  <div class="sr-hud tr" aria-hidden="true">OPTICS: TRACKING<br>CORE_TEMP: 18.4°C<br>STATUS: BREACHED</div>
+
+  <!-- Watching eyes peeking from the dark -->
+  <button type="button" class="t-eyes e1" aria-label="Eyes in the dark"><i></i><i></i></button>
+  <button type="button" class="t-eyes e2" aria-label="Eyes in the dark"><i></i><i></i></button>
+  <button type="button" class="t-eyes e3" aria-label="Eyes in the dark"><i></i><i></i></button>
+  <button type="button" class="t-eyes e4" aria-label="Eyes in the dark"><i></i><i></i></button>
+  <button type="button" class="t-eyes e5" aria-label="Eyes in the dark"><i></i><i></i></button>
+  <button type="button" class="t-eyes e6" aria-label="Eyes in the dark"><i></i><i></i></button>
+
+  <!-- Dark Souls-inspired Bonfire (Coiled Sword in Ash & Bone) -->
+  <button type="button" id="bonfire" class="t-bonfire" aria-label="Stoke the bonfire">
+    <span class="t-glow" aria-hidden="true"></span>
+    <span class="t-bonfire-hint" aria-hidden="true">Kindle</span>
+    <span class="t-flames" aria-hidden="true">
+      <span class="t-flame f-back"></span>
+      <span class="t-flame f-mid"></span>
+      <span class="t-flame f-core"></span>
+    </span>
+    <svg class="t-bonfire-svg" viewBox="0 0 190 150" aria-hidden="true">
+      <!-- Ash & ember mound -->
+      <ellipse cx="95" cy="134" rx="74" ry="15" fill="#171316"/>
+      <ellipse cx="95" cy="130" rx="56" ry="12" fill="#2a2224"/>
+      <ellipse cx="95" cy="126" rx="34" ry="7" fill="#5e2612" opacity="0.72"/>
+      <!-- Charred bones & stone ring -->
+      <g stroke="#120d10" stroke-width="1.6">
+        <ellipse cx="52" cy="130" rx="11" ry="6" fill="#463e42"/>
+        <ellipse cx="138" cy="131" rx="12" ry="6" fill="#3f383d"/>
+        <ellipse cx="70" cy="136" rx="9" ry="5" fill="#51484d"/>
+        <ellipse cx="118" cy="137" rx="10" ry="5" fill="#4b4248"/>
+        <!-- Crossed bones -->
+        <rect x="64" y="116" width="58" height="6" rx="3" transform="rotate(14 93 119)" fill="#a89882"/>
+        <rect x="68" y="116" width="58" height="6" rx="3" transform="rotate(-17 97 119)" fill="#8d7e6b"/>
+        <!-- Small skull silhouette -->
+        <circle cx="116" cy="124" r="8" fill="#b4a38a"/>
+        <circle cx="114" cy="124" r="1.8" fill="#1a1214" stroke="none"/>
+        <circle cx="119" cy="124" r="1.8" fill="#1a1214" stroke="none"/>
+      </g>
+      <!-- Coiled Sword thrust diagonally into the fire -->
+      <g transform="rotate(13 95 96)">
+        <!-- Twisted coiled blade -->
+        <path class="sword-metal" d="M90 128 L93 48 L97 48 L100 128 Z"/>
+        <path class="sword-edge" fill="none" stroke-width="2.4" stroke-linecap="round"
+          d="M91 124 C98 112, 89 102, 97 90 C90 80, 99 70, 94 56"/>
+        <!-- Weathered crossguard -->
+        <path class="sword-metal" d="M74 49 L116 49 L112 55 L78 55 Z"/>
+        <!-- Twisted hilt grip -->
+        <rect class="sword-metal" x="92" y="21" width="6" height="28" rx="2"/>
+        <!-- Pommel ring -->
+        <circle cx="95" cy="17" r="5.5" fill="none" stroke="#3a3337" stroke-width="3"/>
+      </g>
+    </svg>
+    <!-- Cyber server core pylon (visible in .cyber mode) -->
+    <svg class="t-cyber-core" viewBox="0 0 140 155" aria-hidden="true">
+      <polygon points="70,18 106,52 94,132 46,132 34,52" fill="#032110" stroke="#39ff88" stroke-width="2"/>
+      <polygon points="70,32 92,58 84,122 56,122 48,58" fill="#073d1e" stroke="#6dffad" stroke-width="1.2"/>
+      <line x1="70" y1="18" x2="70" y2="132" stroke="#39ff88" stroke-width="2" opacity="0.8"/>
+      <ellipse cx="70" cy="134" rx="52" ry="11" fill="#021409" stroke="#39ff88" stroke-width="1.8"/>
+      <circle cx="70" cy="72" r="10" fill="#a8ffcb"/>
+    </svg>
+  </button>
+
+  <button type="button" id="cyber-exit" aria-label="Return to bonfire">[ RETURN TO ASH ]</button>
+  <div id="title-glitch" aria-hidden="true"></div>
+
   <svg id="logo" viewBox="0 0 620 190" role="img" aria-label="Severed"><defs><clipPath id="up"><path d="M0 0H620V68L0 128Z"/></clipPath><clipPath id="dn"><path d="M0 128L620 68V190H0Z"/></clipPath></defs>
     <g clip-path="url(#up)" transform="translate(7 -3)"><text x="4" y="140">Severed</text></g><g clip-path="url(#dn)" transform="translate(-3 3)"><text x="4" y="140">Severed</text></g><path class="cut" d="M-10 130C160 122 420 92 628 62 430 100 170 130-10 134Z"/></svg>
-  <nav><button id="start" disabled>Loading</button><button id="cont" hidden>Continue</button><button id="catbtn">Enemy catalog</button><button id="how">How to play</button><button id="padbtn">Controller</button><button id="setbtn">Sound &amp; Graphics</button><button id="introbtn">Watch intro</button></nav>
-  <p id="best"></p><p id="touch">You will need a keyboard and mouse, or a controller, to play.</p>
+  <nav>
+    <button id="start" disabled>Loading</button>
+    <button id="cont" hidden>Continue</button>
+    <button id="catbtn">Enemy catalog</button>
+    <button id="how">How to play</button>
+    <button id="padbtn">Controller</button>
+    <button id="setbtn">Sound &amp; Graphics</button>
+    <button id="introbtn">Watch intro</button>
+  </nav>
+  <p id="best"><b id="hiscore"></b><span id="hiwho"></span><span id="hiwave"></span></p>
+  <p id="touch">You will need a keyboard and mouse, or a controller, to play.</p>
 </section>
 
 <section id="help" class="screen"><div class="paper"><h2>How to play</h2>
@@ -62,6 +219,7 @@
   <div id="roster"></div>
 </section>
 
+<section id="roll" class="screen"></section>
 <section id="pick" class="screen"><div class="lv"><h2>Rest a moment</h2><p id="points"></p><div id="stats"></div></div><h3 class="kp">Choose a keepsake to go on</h3><div id="cards"></div><button id="reroll" class="plain">Shuffle</button></section>
 <section id="found" class="screen"><div id="fbox"><small class="omen">A weapon lies here</small><h2 id="fhead"></h2><div id="fcards"><div class="fcol" id="fheld"><div class="lab">In hand</div><div class="cs"></div><button id="take" class="act">Replace held</button></div><div class="fcol" id="fnew"><div class="lab">Found</div><div class="cs"></div><button id="leave" class="act plain">Leave it</button></div><div class="fcol" id="fpack"><div class="lab">Carried</div><div class="cs"></div><button id="take2" class="act">Replace carried</button></div></div><p id="fnote"></p></div></section>
 <section id="end" class="screen"><div id="dsum"><header class="rv"><small class="omen">The hunt is over</small><h2 id="dquip"></h2><p id="dline"></p><p id="dwho"><b id="dname"></b> <i id="dtitle"></i></p><p id="dfell"></p></header><div id="dbody"><div id="dleft"><div id="dtop" class="rv"><div id="dlv"><small>Level reached</small><b id="dlvn"></b><i id="dsub"></i></div><div id="dweps"></div></div><div id="dkeeps" class="rv"><h3>Keepsakes and charms</h3><div id="dgrid"></div><p id="dtip"></p></div></div><aside id="rcpt" class="rcpt rv"></aside></div><p id="stat" hidden></p><p id="own" hidden></p><div class="row rv"><button class="seal" id="again">Try again</button><button class="plain dark" id="eHub">Return to the hub</button><button class="plain dark" id="eAltar">Visit the Altar</button><button class="plain dark" id="eAch">Achievements</button><button class="plain dark" id="swap">Change hero</button></div></div></section>
@@ -70,7 +228,7 @@
 <section id="quests" class="screen"><div class="paper bpaper"><div class="bhead"><div><h2>Commissions</h2><p id="qsub"></p></div><div class="brow"><button class="plain dark" id="qtab0">Commissions</button><button class="plain dark" id="qtab1">Archive</button><button class="seal" id="qback">Back</button></div></div><div id="qbody"></div></div></section>
 <section id="talk" class="screen"><div id="tglow"></div><div id="tport" aria-hidden="true"></div><div id="tbox"><div id="tname"><b></b><small></small></div><p id="ttext" aria-live="polite"></p><div id="tch" hidden></div><button id="tnext">Continue</button></div></section>
 <section id="hubui" class="screen"><div class="paper bpaper" id="hubpaper"><div class="bhead"><div><h2 id="hh"></h2><p id="hsub"></p></div><div class="brow"><div id="htabs"></div><button class="seal" id="hback">Back</button></div></div><div id="hbody"></div></div></section>
-<div id="hubhud" aria-live="polite"><div class="hw"><b id="hubwho"></b><small>The Last Connection</small></div><div class="hbank"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#leaf"/></svg><b id="hubaura">0</b><small>Aura</small></span><span class="rcp"><b id="hubrc">0</b><small>Receipts</small></span></div></div>
+<div id="hubhud" aria-live="polite"><div class="hw"><b id="hubwho"></b><small>The Last Connection</small></div><div class="hbank"><span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#leaf"/></svg><b id="hubaura">Level 1</b><small id="hubxp"></small></span><span class="rcp"><b id="hubrc">0</b><small>Receipts</small></span></div></div>
 <div id="hublabels" aria-hidden="true"></div><div id="hubprompt"></div><div id="hubtitle" aria-hidden="true"><small>beneath the dead Internet</small><h1>The Last Connection</h1></div>
 <div id="toast" role="status"></div>
 <div id="fade"></div>

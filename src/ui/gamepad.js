@@ -1,5 +1,5 @@
 // Xbox (and any standard) controller: play, menus, rumble, rebinding and on-screen prompts
-import { $, V, clamp, dist, yawTo, angd } from '../core/core.js';
+import { $, clamp, dist, yawTo, angd } from '../core/core.js';
 import { G, P, L, aim, mouse } from '../core/state.js';
 import { los } from '../world/world.js';
 import { glyphImg } from './glyphs.js';
@@ -27,6 +27,7 @@ export const ACTIONS = {
   special: 'Special',
   throw: 'Throw',
   roll: 'Roll',
+  jump: 'Jump',
   parry: 'Parry',
   drink: 'Drink a flask',
   swap: 'Swap weapon',
@@ -40,6 +41,7 @@ const DEFAULT = {
     special: 3,
     throw: 6,
     roll: 1,
+    jump: 0, // A: jumps, and talks or opens when something is near
     parry: 4,
     drink: 2,
     swap: 12,
@@ -53,6 +55,7 @@ const DEFAULT = {
     special: 'E',
     throw: 'Q',
     roll: 'Space',
+    jump: 'C',
     parry: 'F',
     drink: 'R',
     swap: 'X',
@@ -123,7 +126,6 @@ const redraw = () => {
 };
 let H = {},
   prev = [],
-  rs = V(),
   repeat = 0,
   listen = null,
   hold = 0;
@@ -185,7 +187,11 @@ const TILE = '.wk,.kc,.acard,.bw,.wc:not(.mini),[data-fx]',
 const topScreen = () => document.querySelector('.screen.on');
 const items = () =>
   [...document.querySelectorAll('.screen.on :is(button,input,' + TILE + ')')].filter(
-    (b) => !b.disabled && !b.hidden && b.offsetParent !== null && !b.closest('#roster,[hidden]'),
+    (b) =>
+      !b.disabled &&
+      !b.hidden &&
+      b.offsetParent !== null &&
+      !b.closest('#roster,[hidden],.t-eyes,.t-bonfire'), // the title's painted eyes and bonfire are for the mouse only
   );
 const menuOpen = () => {
   const m = G.mode;
@@ -326,6 +332,7 @@ addEventListener(
   'keydown',
   (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || listen || !menuOpen() || G.mode === 'select') return;
+    if (e.target.matches?.('textarea')) return; // letters typed into a note are not menu moves
     const d = DIRS[e.code],
       c =
         current() ||
@@ -409,6 +416,11 @@ export function poll(dt) {
     return;
   }
   if (!pad.active) {
+    prev = down;
+    return;
+  }
+  if (G.mode === 'roll') {
+    if (down.some((d, i) => d && !prev[i])) H.hurry?.(); // a chest is opening
     prev = down;
     return;
   }

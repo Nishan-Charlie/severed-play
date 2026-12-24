@@ -16,8 +16,9 @@ import {
 import { ARROW } from '../animation/models.js';
 import { puff, sparks, arcFx, cutFx, ringFx, telegraph, kill, sfx } from '../effects/fx.js';
 import { P, L, shake, hitstop } from '../core/state.js';
-import { solid, los, props, breakProp, blast, mow, PLAZA, home } from '../world/world.js';
-import { inside, flash, shoot, thrown, damage, die } from '../combat/combat.js';
+import { dev } from '../core/dev.js';
+import { solid, los, groundAt, props, breakProp, blast, mow, PLAZA, home } from '../world/world.js';
+import { inside, flash, shoot, auto, ride, thrown, damage, die } from '../combat/combat.js';
 import { hurt, parried } from '../player/player.js';
 import { num } from '../ui/ui.js';
 import { afflict } from '../combat/status.js';
@@ -88,6 +89,7 @@ function strike(e) {
       x += Math.sin(e.yaw) * a.ahead;
       z += Math.cos(e.yaw) * a.ahead;
     }
+    dev.shape?.(a, x, z, e.yaw, 'foe');
     if (a.shape === 'line') {
       const L_ = a.len;
       for (let i = 1; i < 6; i++)
@@ -109,7 +111,8 @@ function strike(e) {
         0,
         0.28,
       );
-    } else if (!a.ahead)
+    } else if (!a.ahead && a.sw !== 'c')
+      // a scream or a burst is not a cut
       arcFx(x, e.boss ? 1.6 : 1.1, z, e.yaw, a.r, Math.min(a.a || 6.2, 6.2), col, {
         flip: a.sw === 'b' ? 1 : -1,
         life: 0.3,
@@ -135,6 +138,7 @@ function strike(e) {
     mow(x, z, a.r || a.len, (u, v) => inside(a, x, z, e.yaw, { x: u, z: v }, 0));
     return;
   }
+  if (a.kind === 'leap') dev.shape?.({ shape: 'circle', r: a.r }, x, z, 0, 'foe');
   if (a.kind === 'leap' && a.small) {
     sfx.hit();
     puff(16, x, 0.2, z, 0x9ccc3a, { spd: 4, up: 1.5, size: 0.8, power: 0.5 });
@@ -338,9 +342,10 @@ function waveHaz(x, z, yaw, v, dmg, e) {
     new THREE.RingGeometry(1.35, 1.9, 24, 1, -Math.PI / 2 - 1.1, 2.2).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 0.5, 0.15), side: 2 }),
   );
-  m.position.set(x, 0.8, z);
+  m.position.set(x, groundAt(x, z) + 0.8, z);
   m.rotation.y = yaw;
   scene.add(m);
+  const follow = ride(m.position);
   let t = 0,
     h = false;
   L.haz.push({
@@ -351,7 +356,12 @@ function waveHaz(x, z, yaw, v, dmg, e) {
       t += dt;
       m.position.x += Math.sin(yaw) * v * dt;
       m.position.z += Math.cos(yaw) * v * dt;
-      puff(1, m.position.x, 0.4, m.position.z, RED, { size: 0.6, life: 0.35, spread: 0.8 });
+      follow(dt);
+      puff(1, m.position.x, m.position.y - 0.4, m.position.z, RED, {
+        size: 0.6,
+        life: 0.35,
+        spread: 0.8,
+      });
       if (!h && dist(P.pos, m.position) < 1.7) {
         h = true;
         hurt(dmg, e, 0);
@@ -375,9 +385,11 @@ function orb(e, yaw, dmg, v = 10.5, star, hm = 0, life = 3, mk) {
               ).multiplyScalar(1.7),
             }),
           );
-  m.position.set(e.pos.x + Math.sin(yaw) * 0.6, 1.15, e.pos.z + Math.cos(yaw) * 0.6);
+  m.position.set(e.pos.x + Math.sin(yaw) * 0.6, 0, e.pos.z + Math.cos(yaw) * 0.6);
+  m.position.y = groundAt(m.position.x, m.position.z) + 1.15;
   m.rotation.y = yaw;
   scene.add(m);
+  const follow = ride(m.position);
   sfx.shot();
   let t = 0;
   const c =
@@ -401,6 +413,7 @@ function orb(e, yaw, dmg, v = 10.5, star, hm = 0, life = 3, mk) {
       const q = m.position;
       q.x += Math.sin(yaw) * v * dt;
       q.z += Math.cos(yaw) * v * dt;
+      follow(dt);
       puff(1, q.x, q.y, q.z, c, { spd: 0.5, up: 0.4, size: 0.55, life: 0.35 });
       const pop = () => {
         sparks(10, q.x, q.y, q.z, c, { spd: 7 });
@@ -410,19 +423,21 @@ function orb(e, yaw, dmg, v = 10.5, star, hm = 0, life = 3, mk) {
         if (P.parry > 0) {
           parried(null);
           const y = e.dead ? yaw + Math.PI : yawTo(q, e.pos);
-          shoot({
-            x: q.x,
-            z: q.z,
-            yaw: y,
-            home: 5,
-            v: 24,
-            life: 1.2,
-            r: 0.5,
-            dmg: 30,
-            color: P.hero.color,
-            size: 0.28,
-            opts: { big: 1 },
-          });
+          auto(() =>
+            shoot({
+              x: q.x,
+              z: q.z,
+              yaw: y,
+              home: 5,
+              v: 24,
+              life: 1.2,
+              r: 0.5,
+              dmg: 30,
+              color: P.hero.color,
+              size: 0.28,
+              opts: { big: 1 },
+            }),
+          );
           return true;
         }
         if (P.inv > 0) hurt(0, e, 0);

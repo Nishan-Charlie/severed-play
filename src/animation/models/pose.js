@@ -1,10 +1,12 @@
 // Posing: springs on every joint, leg IK on walkers, prowling quadrupeds, swing poses (SW) and hit reactions.
 // The wind is imported as AIR because pose() has a local 'air' (off the ground) that would hide it.
 import { THREE, V, damp, cam } from '../../core/core.js';
+import { bus } from '../../core/events.js';
 import { animate } from '../life.js';
 import { Rig, legIK } from '../rig.js';
 import { air as AIR } from '../../world/air.js';
 import { KN, AN, AH } from './figure.js';
+import { stepSkinned } from '../skinned.js';
 
 function flap(f, spd, dt, arm) {
   f.t += dt;
@@ -169,24 +171,32 @@ function lodFar(f) {
   const m = was ? 1.2 : 1.35;
   return _lv.z > 1 || Math.abs(_lv.x) > m || Math.abs(_lv.y) > m;
 }
+// the ground under a foot, for walkers whose feet plant (set once by the game: the step tops of stairs, ledges, ramps)
+export const FEET = { at: null };
+const footGround = (x, z) => (FEET.at ? FEET.at(x, z) : 0);
 function rigOf(f) {
   if (f.rig) return f.rig;
   const w = f.bw || 1,
+    hx = f.hx ?? 0.13 * w,
+    lg = ((f.kn ?? KN) + (f.an ?? AN)) / (KN + AN), // longer legs take longer steps
     r = (f.rig = new Rig({
       legs: [
-        [-0.13 * w, 0],
-        [0.13 * w, 0],
+        [-hx, 0],
+        [hx, 0],
       ],
       pattern: 'biped',
       lift: 0.15,
-      reach: 0.22,
+      reach: 0.22 * Math.sqrt(lg),
       speedLean: 0,
       cadence: (v) => Math.min(4.8, 1.4 + 0.5 * v),
       duty: (r) => 0.58 - 0.33 * r,
       crouch: 0.05,
+      ground: footGround,
     }));
-  r.gait.onStep = () => {
+  r.gait.onStep = (i) => {
     f.walk = (Math.floor(f.walk / Math.PI) + 1) * Math.PI + 0.001;
+    const p = r.gait.legs[i]?.plant;
+    if (p) bus.emit('foot', f, p.x, p.z); // prints in snow and mud (src/surface/)
   };
   return r;
 } // f.walk crosses a multiple of pi exactly when a foot lands (footstep dust and sound)
@@ -210,9 +220,15 @@ function legPose(f, O, dt, tk, air, step) {
       Ft = i ? f.RF : f.LF;
     let x, y, z;
     if (air) {
+      // a hop tucks both knees; a leap strides: the lead knee drives forward, the trailing leg reaches back, and as the
+      // body falls both come forward under it to land
+      const Ln = ((f.kn ?? KN) + (f.an ?? AN)) / (KN + AN),
+        lp = f.sp.leap?.[0] || 0,
+        up = Math.max(0, f.vy ?? 0) / 7,
+        lead = !i;
       x = P.position.x * 1.1;
-      y = -0.42;
-      z = 0.08 + (i ? -0.06 : 0.04);
+      y = -0.42 * Ln * (1 + lp * (lead ? -0.12 : 0.1 * up));
+      z = (0.08 + (i ? -0.06 : 0.04)) * Ln + lp * Ln * (lead ? 0.16 + 0.06 * up : 0.06 - 0.3 * up);
     } else {
       _lf
         .set(
@@ -227,7 +243,7 @@ function legPose(f, O, dt, tk, air, step) {
     }
     const u = 1 - tk;
     if (K) {
-      legIK(IKJ, KN, AN, x, y + AH, z);
+      legIK(IKJ, f.kn ?? KN, f.an ?? AN, x, y + (f.ah ?? AH), z);
       P.rotation.x = IKJ.pitch * u - tk * 1.7;
       P.rotation.z = IKJ.roll * u;
       K.rotation.x = IKJ.knee * u + tk * 2;
@@ -251,6 +267,7 @@ function legPose(f, O, dt, tk, air, step) {
   }
 }
 export function pose(f, spd, dt, arm, kk = 16, armB) {
+  if (f.sk) stepSkinned(f, spd, dt); // a Blender-made hero plays its own clips; the hidden procedural body below still runs for hands and footsteps
   if (f.rag) {
     f.rag.posed?.(f);
     return;
@@ -275,7 +292,9 @@ export function pose(f, spd, dt, arm, kk = 16, armB) {
     tk = sp(f, 'tk', f.tuck, dt, 34, 0.8),
     step = at * (0.45 + 0.3 * still),
     far = (f.far = lodFar(f)),
-    air = gp.y > 0.3,
+    air = f.airborne ?? gp.y - footGround(gp.x, gp.z) > 0.3, // the game says, or high above the ground under it
+    lp = sp(f, 'leap', air ? f.leap || 0 : 0, dt, 14, 0.7), // a running jump: stride in the air, lean in
+    rise = Math.max(-1, Math.min(1, (f.vy ?? 0) / 7)),
     ik = !far && !f.float;
   // the rig (rig.js): real ground speed becomes steps; it also gives lean into acceleration, hit reactions, breathing and weight shifts
   const R = rigOf(f),
@@ -289,12 +308,18 @@ export function pose(f, spd, dt, arm, kk = 16, armB) {
   if (VEL.lengthSq() > 625) VEL.set(0, 0, 0);
   if (ik) {
     const G = R.gait.legs,
-      w = (f.bw || 1) * 0.13 + 0.035 * step;
+      w = (f.hx ?? (f.bw || 1) * 0.13) + 0.035 * step;
     G[0].hx = -w;
     G[1].hx = w;
     G[0].hz = 0.11 * step;
     G[1].hz = -0.1 * step;
   } // an attack plants a wider, staggered stance
+  // landing (on a ledge, say): plant both feet afresh where the body came down
+  if (air) f.inAir = true;
+  else if (f.inAir) {
+    f.inAir = false;
+    R.gait.ready = false;
+  }
   R.update(
     dt,
     {
@@ -331,7 +356,7 @@ export function pose(f, spd, dt, arm, kk = 16, armB) {
   f.b.position.y = f.float
     ? 0.35 + Math.sin(f.t * 1.7) * 0.12
     : ik
-      ? O.bob - 0.03 - 0.05 * O.move - step * 0.05 - tk * 0.05
+      ? (O.bob - 0.03 - 0.05 * O.move - step * 0.05 - tk * 0.05) * (f.drop ?? 1)
       : run * (0.07 + 0.05 * fast) * (1 - 1.7 * S * S) - step * 0.07 - tk * 0.05;
   f.b.rotation.z = sp(
     f,
@@ -343,6 +368,12 @@ export function pose(f, spd, dt, arm, kk = 16, armB) {
   );
   f.b.position.x = O.ox + (ik ? O.sway : 0) + O.shift * 0.03 * still;
   f.b.position.z = O.oz; // weight shifts from foot to foot while standing; a blow shoves the pelvis
+  // on stairs the pelvis sinks to let the lower foot reach its step (the body itself glides up the smooth slope)
+  if (ik && !air && FEET.at) {
+    let lo = 0;
+    for (const F of O.feet) if (F.planted) lo = Math.min(lo, F.y - gp.y / f.s);
+    f.b.position.y += sp(f, 'stair', Math.max(-0.3, lo), dt, 18, 0.8);
+  }
   if (ik) legPose(f, O, dt, tk, air, step);
   else {
     f.L.rotation.x = -S * A - step * 0.75 - tk * 1.7 - 0.04 * still;
@@ -359,7 +390,12 @@ export function pose(f, spd, dt, arm, kk = 16, armB) {
   const pit = sp(
       f,
       'pit',
-      (back ? -0.06 : 0.15 + 0.13 * fast) * run + pitchA + tk * 0.9 + br * 0.012 + O.leanP,
+      (back ? -0.06 : 0.15 + 0.13 * fast) * run +
+        pitchA +
+        tk * 0.9 +
+        br * 0.012 +
+        O.leanP +
+        lp * (0.12 + 0.18 * Math.max(0, rise)),
       dt,
       19,
       0.5,
@@ -374,7 +410,7 @@ export function pose(f, spd, dt, arm, kk = 16, armB) {
     ),
     rl = S * 0.055 * run,
     ant = sp(f, 'ant', wind ? -0.1 : 0, dt, 13, 0.38);
-  f.torso.position.y = 0.6 + br * 0.01 * still;
+  f.torso.position.y = (f.hip ?? 0.6) + br * 0.01 * still;
   if (f.chest) {
     f.torso.rotation.x = pit * 0.55;
     f.chest.rotation.x = pit * 0.45 + O.hitP + ant + br * 0.025 * still;
@@ -422,17 +458,25 @@ export function pose(f, spd, dt, arm, kk = 16, armB) {
   );
   f.head.rotation.z = sp(f, 'til', -S * 0.05 * run - f.b.rotation.z * 0.6, dt, 10, 0.4) + O.headR;
   const st = f.stance || f.st,
-    a = arm || [
-      st[0][0] + S * 0.12 * run,
-      st[0][1] + S * 0.42 * run - 0.12 * run + br * 0.03,
-      st[0][2] - 0.25 * run,
-    ],
+    // in the air: a leap sweeps the sword arm back and reaches the free hand forward; a hop lifts both a little
+    la = air && !arm,
+    a = arm ||
+      (la && lp > 0.3 ? [0.35, 2.05 - 0.3 * rise, -0.55] : null) ||
+      (la ? [st[0][0] + 0.15, st[0][1] - 0.45, st[0][2] - 0.4] : null) || [
+        st[0][0] + S * 0.12 * run,
+        st[0][1] + S * 0.42 * run - 0.12 * run + br * 0.03,
+        st[0][2] - 0.25 * run,
+      ],
     q =
       armB ||
+      (la && lp > 0.3 ? [-0.3, 0.75 + 0.3 * rise, -0.9] : null) ||
+      (la ? [st[1][0] - 0.15, st[1][1] - 0.5, st[1][2] - 0.45] : null) ||
       (arm && arm[1] < -1
         ? [0.25, -0.8, -0.7]
         : arm
-          ? [-0.55, 0.75, -0.9]
+          ? f.grip
+            ? [0.2, 1.1, -1.55] // a swordsman's free hand: tucked in to the chest, not flung out
+            : [-0.55, 0.75, -0.9]
           : [
               st[1][0] - S * 0.12 * run,
               st[1][1] - S * 0.55 * run - 0.1 * run - br * 0.03,
@@ -447,6 +491,15 @@ export function pose(f, spd, dt, arm, kk = 16, armB) {
   if (f.AA) {
     f.AA.rotation.x = sp(f, 'ae', t1 ? -1.7 : bend(a), dt, w * 1.1, 0.55);
     f.BB.rotation.x = sp(f, 'be', t1 ? -1.7 : bend(q), dt, armB ? w : 14, 0.55);
+  }
+  // a held blade rests across the forearm, pointing ahead and low; in a cut it rolls round to run along the forearm,
+  // the line the attacks were drawn on
+  if (f.grip && f.hand && !f.sk) {
+    const r = sp(f, 'grip', arm || t1 ? -0.2 : f.grip, dt, arm ? 30 : 11, 0.7),
+      h0 = (f.hand0 ||= f.hand.position.clone());
+    // turn about the grip (0.5 along the hand's z, in the fist), not about the hand's own pivot back at the elbow
+    f.hand.rotation.x = r;
+    f.hand.position.set(h0.x, h0.y + 0.5 * Math.sin(r), h0.z + 0.5 * (1 - Math.cos(r)));
   }
   // wrists drag behind a fast swing and then whip through it (follow-through), so the weapon reads as having weight
   if (f.WA && !far) {

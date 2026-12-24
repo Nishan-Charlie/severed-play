@@ -58,6 +58,7 @@ function dressRoom(R) {
     lv = [];
   scene.add(c.g);
   chunks.set('room', c);
+  R.taken = []; // what the dressing stands on the floor, so the ground layout (groundLayout.js) keeps clear of it
   const stn = (k = 0) => {
       CA.set(pickOne(stoneC)).offsetHSL(0, 0, rnd(-0.05, 0.05) - k);
       return '#' + CA.getHexString();
@@ -81,6 +82,7 @@ function dressRoom(R) {
       o.col ?? '#ffffff',
     ]);
     if (o.rad) c.rocks.push({ x, z, r: o.rad });
+    R.taken.push({ x, z, r: o.rad || 0.5 * (o.s ?? 1) });
     return true;
   };
   // a stone lip along every edge, one piece per block so the blocks read
@@ -109,6 +111,7 @@ function dressRoom(R) {
   const ru = (role, x, z, y, o) => {
       const p = placeRuin(role, x, z, y, Math.random, { noBody: 1, ...o });
       for (const i of p.items) (deco[i.prop] || (deco[i.prop] = [])).push(i.m);
+      R.taken.push(role === 'paving' ? { x, z, box: S / 2 } : { x, z, r: 1.3 });
       return p;
     },
     DR = [R.entry, ...R.doors],

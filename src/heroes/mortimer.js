@@ -1,8 +1,7 @@
 // Mortimer: a skeleton who treats his own body as equipment
-import { rnd, TAU } from '../core/core.js';
 import { SW } from '../animation/models.js';
-import { puff, sparks, arcFx, sfx } from '../effects/fx.js';
-import { G, P, has, shake, slowmo } from '../core/state.js';
+import { puff, arcFx, sfx } from '../effects/fx.js';
+import { P, has, shake, slowmo } from '../core/state.js';
 import { hit, sweep, burst, shoot, thrown, boomerang } from '../combat/combat.js';
 import { num } from '../ui/ui.js';
 const BO = 0xf3ead2;
@@ -25,7 +24,7 @@ export default {
     special: ['pile', 'Fall apart', 'Collapse into an untouchable heap, then burst back up.'],
     throw: ['rib', 'Bone-merang', 'A rib that flies out and comes back.'],
   },
-  stats: { vig: 12, end: 10, str: 12, dex: 9, int: 10, arc: 14 },
+  stats: { vig: 12, end: 10, str: 12, dex: 9, arc: 14 },
   grades: { str: 'C', arc: 'C' },
   cost: { light: 12, heavy: 26, special: 0 },
   badge: { special: () => (P.cd > 0 ? Math.ceil(P.cd) + 's' : '') },

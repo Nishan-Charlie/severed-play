@@ -1,5 +1,8 @@
 // Shared game state and a tiny event hook system. Every other module reads from here.
-import { V, clamp, calm } from './core.js';
+import { V, calm } from './core.js';
+// Most effects are asked for at a height above flat ground. On an open stage, where all land lies above 20 m, a low height means
+// 'above the ground here', so it is lifted onto it
+export const lift = (x, y, z) => (G.stage && y < G.stage.sea ? y + G.stage.ground(x, z) : y);
 export const G = {
   mode: 'title',
   round: 0,
@@ -58,22 +61,21 @@ export const P = {
 export const keys = {},
   mouse = { x: 0, y: 0, down: false },
   aim = V();
-export const stat = (k) => P.stats?.[k] ?? 10; // vig end str dex int arc, 10 is average
+export const stat = (k) => P.stats?.[k] ?? 10; // vig end str dex arc, 10 is average
 export const has = (k) => S.U[k] || 0;
 export const maxThrows = () => 3 + has('pouch');
-// Aura: what kills leave behind. It buys stat levels between chambers, each level dearer than the last
 export const dealt = (n) => {
   const h = G.hitlog || (G.hitlog = []);
   h.push(G.t, n);
   if (n > (G.bestHit || 0)) G.bestHit = n;
 }; // damage you deal, for the damage-per-second readout
+// XP: what kills leave behind. It fills the bar (progression/progress.js)
 export const gainAura = (n) => {
-    n = Math.round(n);
-    P.aura = (P.aura || 0) + n;
-    G.aura = (G.aura || 0) + n;
-    return n;
-  },
-  levelCost = () => Math.round(30 * 1.14 ** (P.lv || 0));
+  n = Math.round(n);
+  P.aura = (P.aura || 0) + n;
+  G.aura = (G.aura || 0) + n;
+  return n;
+};
 export const later = (t, f) => L.timers.push({ t, f });
 export const shake = (v) => {
     G.rumble?.(v);

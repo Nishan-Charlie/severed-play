@@ -1,6 +1,6 @@
 // Building blocks shared by every figure: geometry shorthands (s sphere, c cylinder, k cone, cp capsule, l lathe, t torus),
 // painted faces, limbs, the smooth re-cut used on bosses (hi), gold banding and the shared paint colours.
-import { THREE, weld, piece, RB, TAU } from '../../core/core.js';
+import { THREE, weld, piece, RB, TAU, unindex } from '../../core/core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -252,8 +252,6 @@ const seg = (a, b, r, col, n = 5) => {
   return [c(r, r, Math.hypot(...d), n), col, a.map((x, i) => (x + b[i]) / 2), ori(d)];
 };
 
-const chain = (p, r, col) => p.slice(1).map((q, i) => seg(p[i], q, r, col));
-
 const tor = (r, w, n = 14) => new THREE.TorusGeometry(r, w, 4, n),
   wrap = (z, r, col, w = 0.014) => [new THREE.TorusGeometry(r, w, 4, 10), col, [0, 0, z]];
 
@@ -476,7 +474,6 @@ export {
   ori,
   c,
   lock,
-  chain,
   seg,
   blade,
   face,
@@ -508,3 +505,30 @@ export {
   GLD2,
   GLD,
 };
+/** a baked vertex-coloured model (an entry of bosses.json or foes.json) as a part ready to draw with ink, optionally moved */
+export function bakedPart(d, p, r, sc) {
+  const b = (s, T) => new T(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer),
+    I = d.i && b(d.i, Uint16Array), // stored indexed (tools/optimize_baked.mjs), expanded back to triangles here
+    u = unindex(b(d.p, Int16Array), I, 3),
+    nn = unindex(b(d.n, Int8Array), I, 3),
+    cc = unindex(b(d.c, Uint8Array), I, 3),
+    n = u.length,
+    P = new Float32Array(n),
+    N = new Float32Array(n),
+    C = new Float32Array(n),
+    col = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    P[i] = (u[i] / 32767) * d.scale;
+    N[i] = nn[i] / 127;
+  }
+  for (let i = 0; i < n; i += 3) {
+    col.setRGB(cc[i] / 255, cc[i + 1] / 255, cc[i + 2] / 255, THREE.SRGBColorSpace);
+    col.toArray(C, i);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  const o = piece([g, '#fff', p, r, sc]);
+  o.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  return o;
+}

@@ -1,9 +1,12 @@
-// Chambers built from 4 m blocks: Hades-style rooms with a little Dead Cells verticality (ledges up ramps, chasms to roll over).
+// Chambers built from 4 m blocks: Hades-style rooms with a little Dead Cells verticality (ledges up ramps, climbs of blocks
+// only a jump reaches with a find on top, chasms to roll over).
 // Pure data and seeded: the same seed always gives the same room. world.js turns a layout into floor, colliders, scenery and the nav mask.
 // makeRoom({seed,enter,theme}) → a layout (fields at the end of makeRoom). enter: the outward direction [dx,dz] the hero should come in through.
 import { Shape } from './shapes.js';
 export const BS = 4;
 const GW = 19,
+  SPAN = 17, // the most blocks the floor may span along either axis, alcove included
+  JH = 1, // the highest step a jump clears: player.js jumps at 7.6 m/s against 22 m/s² of gravity, about 1.3 m at the top
   D4 = [
     [1, 0],
     [0, 1],
@@ -21,26 +24,11 @@ export const mixSeed = (a, b) => {
   h = Math.imul(h ^ (h >>> 13), 0x27d4eb2f);
   return (h ^ (h >>> 16)) >>> 0;
 };
-// cell codes: 0 outside, 1 floor, 2 chasm, 3 ledge (raised), 4 ramp up to a ledge, 5 pillar, 6 cover block, 7 low wall, 8 spikes, 9 bog
-export const C = {
-  OUT: 0,
-  FLOOR: 1,
-  PIT: 2,
-  LEDGE: 3,
-  RAMP: 4,
-  PILLAR: 5,
-  COVER: 6,
-  LOW: 7,
-  SPIKE: 8,
-  BOG: 9,
-};
 const rect = (w, h) => {
-    const o = [];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o.push([x, y]);
-    return o;
-  },
-  art = (s) =>
-    s.flatMap((row, y) => [...row].map((c, x) => (c === '#' ? [x, y] : null)).filter(Boolean));
+  const o = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o.push([x, y]);
+  return o;
+};
 // regular templates the room's blocks are laid out in: rectangle, square, octagon (corners off), plus, L and T, all from clean rectangles
 const TPL = {
   rect: (w, h) => rect(w, h),
@@ -118,10 +106,10 @@ function lay(r, enter, theme) {
       return i >= 0 && j >= 0 && i < GW && j < GW ? i + j * GW : -1;
     },
     T_ = (k) => (k < 0 ? 0 : T[k]);
-  // 1. a regular template 11 to 14 blocks a side (44 to 56 m), turned and mirrored at random; the fighting core in its middle; a bay or an arm's end as an alcove
+  // 1. a regular template 12 to 15 blocks a side (48 to 60 m), turned and mirrored at random; the fighting core in its middle; a bay or an arm's end as an alcove
   const kind = pickW(r, TW),
-    w = 11 + ((r() * 4) | 0),
-    h = kind === 'square' ? w : 11 + ((r() * 4) | 0),
+    w = 12 + ((r() * 4) | 0),
+    h = kind === 'square' ? w : 12 + ((r() * 4) | 0),
     turn = (r() * 4) | 0,
     flip = r() < 0.5;
   let cells = rot(
@@ -141,7 +129,7 @@ function lay(r, enter, theme) {
   if (['rect', 'square', 'oct'].includes(kind) && r() < 0.75) {
     const d = D4[(r() * 4) | 0],
       len = d[0] ? sh : sw,
-      room = 14 - (d[0] ? sw : sh);
+      room = SPAN - (d[0] ? sw : sh);
     if (room >= 1) {
       const bw = 3 + (r() < 0.5),
         bd = Math.min(2, room),
@@ -230,7 +218,7 @@ function lay(r, enter, theme) {
   }
   let n = T.reduce((s, v) => s + v, 0);
   const [sx, sz] = span();
-  if (n < 90 || Math.max(sx, sz) > 14 || Math.min(sx, sz) < 11) return null;
+  if (n < 105 || Math.max(sx, sz) > SPAN || Math.min(sx, sz) < 12) return null;
   // 3. doorways: three blocks in a row along one wall (a gate is wider than a block). The entry faces `enter`; exits go on the other walls
   const cand = [];
   for (let k = 0; k < N; k++)
@@ -317,6 +305,7 @@ function lay(r, enter, theme) {
   const free = (k) => k >= 0 && T[k] === 1 && !K[k] && !ALC[k],
     RD = {},
     H = new Float32Array(N),
+    JMP = new Uint8Array(N), // ledge blocks of a climb: no ramp, reached only by jumping up from next door
     lvl = (k) => T[k] === 1 || T[k] === 8 || T[k] === 9;
   const reach = () => {
     const seen = new Uint8Array(N),
@@ -335,6 +324,12 @@ function lay(r, enter, theme) {
         else if (T[k] === 4 && lvl(m)) ok = RD[k][0] === -d[0] && RD[k][1] === -d[1];
         else if (T[k] === 3 && T[m] === 3) ok = H[k] === H[m];
         else if (T[k] === 3 && T[m] === 4) ok = RD[m][0] === -d[0] && RD[m][1] === -d[1];
+        // a jump climbs onto a climb's block from floor or ledge less than JH below it. Dropping off one never counts
+        // as a way to get anywhere, so a climb can't be the only route into some other part of the floor
+        if (!ok && T[m] === 3 && JMP[m] && (lvl(k) || T[k] === 3)) {
+          const up = H[m] - (T[k] === 3 ? H[k] : 0);
+          ok = up > 0 && up <= JH;
+        }
         if (ok) {
           seen[m] = 1;
           got++;
@@ -366,7 +361,8 @@ function lay(r, enter, theme) {
       for (let k = 0; k < N; k++) if (free(k)) f.push(k);
       return f.length ? f[(r() * f.length) | 0] : 0;
     };
-  for (let g = 0, ng = r() < 0.9 ? 1 + (r() < 0.55) + (r() < 0.2) : 0; g < ng; g++)
+  // ledges up a ramp: one to four
+  for (let g = 0, ng = 1 + (r() < 0.7) + (r() < 0.4) + (r() < 0.15); g < ng; g++)
     for (let t = 0; t < 90; t++) {
       const sz = [
           [2, 2],
@@ -399,7 +395,7 @@ function lay(r, enter, theme) {
         }
       if (!opts.length) continue;
       const [q, dir] = opts[(r() * opts.length) | 0],
-        h = [1.2, 1.4, 1.6, 1.8][(r() * 4) | 0];
+        h = [1.2, 1.4, 1.6, 1.8, 2][(r() * 5) | 0];
       cells.forEach((k) => (H[k] = h));
       H[q] = h;
       RD[q] = dir;
@@ -416,6 +412,46 @@ function lay(r, enter, theme) {
       }
       T[q] = 1;
       delete RD[q];
+    }
+  // climbs: one to three chains of one to three blocks with no ramp, each step 0.75 to 0.95 m above the one before, so only
+  // a jump goes up. A climb starts from the floor (against the wall when it can) or from the top of a ramped ledge, for a
+  // higher one; its top step carries a find (village.js puts a cache there). Foes don't follow: every step is a cliff to their nav
+  const climbs = [],
+    stepUp = () => 0.75 + r() * 0.2,
+    wallSide = (k) => D4.some((d) => !T_(nb(k, d)));
+  for (let c = 0, nc = 1 + (r() < 0.6) + (r() < 0.25); c < nc; c++)
+    for (let t = 0; t < 70; t++) {
+      const fromLedge = ledges.length > 0 && r() < 0.4,
+        len = fromLedge ? 1 + (r() < 0.4) : 1 + (r() < 0.55) + (r() < 0.25);
+      let k0, h0;
+      if (fromLedge) {
+        const L = ledges[(r() * ledges.length) | 0];
+        k0 = nb(L.cells[(r() * L.cells.length) | 0], D4[(r() * 4) | 0]);
+        h0 = L.h + stepUp();
+      } else {
+        k0 = anyFree();
+        if (t < 50 && !wallSide(k0)) continue;
+        h0 = stepUp();
+      }
+      if (!free(k0)) continue;
+      const cells = [k0],
+        hs = [h0];
+      for (let s = 1; s < len; s++) {
+        const opt = D4.map((d) => nb(cells[s - 1], d)).filter((q) => free(q) && !cells.includes(q)),
+          h = hs[s - 1] + stepUp();
+        if (!opt.length || h > 3.4) break;
+        cells.push(opt[(r() * opt.length) | 0]);
+        hs.push(h);
+      }
+      if (cells.some((k) => near(k, [2, 4]))) continue;
+      cells.forEach((k, i) => {
+        H[k] = hs[i];
+        JMP[k] = 1;
+      });
+      if (tryPut(cells, 3, () => cells.forEach((k) => (JMP[k] = 0)))) {
+        climbs.push({ cells, hs });
+        break;
+      }
     }
   for (let p = 0, np = r() < 0.8 ? 1 + (r() < 0.5) + (r() < 0.2) : 0; p < np; p++)
     for (let t = 0; t < 40; t++) {
@@ -562,10 +598,19 @@ function lay(r, enter, theme) {
     core: { x: 0, z: 0, r: (Math.min(cw, ch) * BS) / 2 },
     entry: doorOf(E),
     doors: ex.map(doorOf),
-    ledges: ledges.map((l) => ({
+    // every raised block to build: the ramped ledges, then each step of a climb as a ledge of its own height
+    ledges: [
+      ...ledges,
+      ...climbs.flatMap((c) => c.cells.map((k, i) => ({ cells: [k], h: c.hs[i] }))),
+    ].map((l) => ({
       h: l.h,
       cells: l.cells.map((k) => ({ k, x: X(I(k)), z: Z(J(k)) })),
     })),
+    // the top of each climb, where a find waits: its centre and height
+    perches: climbs.map((c) => {
+      const k = c.cells[c.cells.length - 1];
+      return { x: X(I(k)), z: Z(J(k)), y: c.hs[c.hs.length - 1] };
+    }),
     ramps: ramps.map((q) => ({
       k: q.k,
       x: X(I(q.k)),
@@ -602,6 +647,15 @@ function lay(r, enter, theme) {
         return Math.max(0, Math.min(1, (u + BS / 2) / BS)) * H[k];
       }
       return 0;
+    },
+    // the same, but a ramp is the five steps it is drawn as (stageDressing.js): where a foot stands on it
+    step(x, z) {
+      const k = this.cell(x, z);
+      if (k < 0 || T[k] !== 4) return this.ground(x, z);
+      const d = RD[k],
+        u = (x - X(I(k))) * d[0] + (z - Z(J(k))) * d[1],
+        n = Math.max(0, Math.min(4, Math.floor(((u + BS / 2) / BS) * 5)));
+      return (H[k] * (n + 0.5)) / 5;
     },
     pit(x, z, m = 0) {
       for (const p of this.pits)

@@ -1,0 +1,1300 @@
+/* ==========================================================================
+   Title Screen — Dark Atmospheric Bonfire, Wind, Watching Eyes
+   + Easter Egg: Bonfire -> Eyes -> Green Cyber Server Room
+   ========================================================================== */
+
+#title {
+  --wind: 0.35; /* -1..1 live wind lean from titleFx.js */
+  --wind-abs: 0.35; /* 0..1 wind strength */
+  --mx: 0; /* -1..1 normalized mouse X */
+  --my: 0; /* -1..1 normalized mouse Y */
+  --flare: 0; /* 0..1 bonfire ember burst flare */
+  position: fixed;
+  inset: 0;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  padding: 2vh 20px clamp(132px, 19vh, 185px);
+  background:
+    radial-gradient(
+      ellipse 36% 24% at 50% 94%,
+      rgba(255, 118, 34, 0.3) 0%,
+      rgba(180, 56, 14, 0.12) 48%,
+      rgba(10, 8, 14, 0) 100%
+    ),
+    radial-gradient(
+      ellipse 68% 66% at 50% 44%,
+      rgba(18, 14, 24, 0.42) 0%,
+      rgba(8, 6, 12, 0.78) 62%,
+      rgba(2, 2, 5, 0.94) 100%
+    );
+  transition: background 0.35s ease;
+}
+
+#title.on {
+  display: flex;
+}
+
+/* Darkness veil that pulses warmly when the bonfire bursts */
+#title::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(
+      circle at 50% 92%,
+      rgba(255, 146, 52, calc(0.1 + var(--flare) * 0.32)) 0%,
+      rgba(215, 76, 18, calc(0.05 + var(--flare) * 0.14)) 30%,
+      rgba(0, 0, 0, 0) 64%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(2, 2, 6, 0.56) 0%,
+      rgba(2, 2, 6, 0.08) 38%,
+      rgba(2, 2, 6, 0.25) 75%,
+      rgba(2, 2, 6, 0.72) 100%
+    );
+  transition: opacity 0.3s ease;
+}
+
+/* Keep foreground menu cleanly above background scene & wind canvas */
+#title > #logo,
+#title > nav,
+#title > #best,
+#title > #touch {
+  position: relative;
+  z-index: 6;
+}
+
+#title-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+#title-wind {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* ---- Drifting Cel-Shaded Clouds (reacting to wind & cursor parallax) ---- */
+.t-cloud {
+  position: absolute;
+  height: 62px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(168, 162, 184, 0.28), rgba(62, 56, 78, 0.14));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+  filter: blur(0.4px);
+  will-change: transform;
+  transform: translate3d(
+    calc(var(--cx, 0px) + var(--mx) * -18px),
+    calc(var(--cy, 0px) + var(--my) * -6px),
+    0
+  );
+  transition:
+    background 0.35s ease,
+    opacity 0.35s ease;
+}
+.t-cloud::before,
+.t-cloud::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: inherit;
+}
+.t-cloud.c1 {
+  top: 8%;
+  width: 250px;
+  opacity: 0.65;
+}
+.t-cloud.c1::before {
+  width: 96px;
+  height: 96px;
+  left: 32px;
+  top: -46px;
+}
+.t-cloud.c1::after {
+  width: 72px;
+  height: 72px;
+  left: 112px;
+  top: -30px;
+}
+
+.t-cloud.c2 {
+  top: 20%;
+  width: 320px;
+  height: 54px;
+  opacity: 0.45;
+}
+.t-cloud.c2::before {
+  width: 112px;
+  height: 112px;
+  left: 56px;
+  top: -54px;
+}
+.t-cloud.c2::after {
+  width: 80px;
+  height: 80px;
+  left: 158px;
+  top: -36px;
+}
+
+.t-cloud.c3 {
+  top: 13%;
+  width: 195px;
+  height: 46px;
+  opacity: 0.5;
+}
+.t-cloud.c3::before {
+  width: 76px;
+  height: 76px;
+  left: 46px;
+  top: -38px;
+}
+
+.t-cloud.c4 {
+  top: 30%;
+  width: 220px;
+  height: 40px;
+  opacity: 0.3;
+}
+.t-cloud.c4::before {
+  width: 68px;
+  height: 68px;
+  left: 68px;
+  top: -32px;
+}
+
+/* ---- Watching Eyes in the Dark ---- */
+.t-eyes {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--egap, 18px);
+  padding: 16px 18px;
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 7;
+  border-radius: 999px;
+  transform: translate3d(
+    calc(var(--mx) * var(--epx, -10px)),
+    calc(var(--my) * var(--epy, -6px)),
+    0
+  );
+  transition:
+    transform 0.25s ease-out,
+    filter 0.3s ease,
+    opacity 0.3s ease;
+  opacity: 0.72;
+  background: transparent;
+  border: 0;
+  min-height: 0;
+}
+
+.t-eyes:hover {
+  opacity: 1;
+  filter: drop-shadow(0 0 12px rgba(255, 198, 92, 0.75));
+}
+
+.t-eyes:focus-visible {
+  outline: 1px dashed rgba(255, 200, 100, 0.55);
+  outline-offset: 2px;
+}
+
+.t-eyes i {
+  position: relative;
+  display: block;
+  width: var(--ew, 22px);
+  height: var(--eh, 11px);
+  border-radius: 52% 48% 50% 50% / 68% 68% 36% 36%;
+  background: radial-gradient(circle at 50% 52%, #fff5cc 0%, #f5b642 46%, #8f3a0e 96%);
+  box-shadow:
+    0 0 10px rgba(255, 174, 62, 0.55),
+    0 0 22px rgba(255, 120, 24, 0.22),
+    inset 0 0 5px rgba(40, 14, 4, 0.65);
+  overflow: hidden;
+  transform-origin: center center;
+  transition:
+    transform 0.14s ease,
+    box-shadow 0.35s ease,
+    background 0.35s ease,
+    height 0.2s ease;
+}
+
+/* Slanted predatory angle */
+.t-eyes i:first-child {
+  transform: rotate(8deg);
+}
+.t-eyes i:last-child {
+  transform: rotate(-8deg);
+}
+
+/* Pupil tracking cursor via --px / --py */
+.t-eyes i::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 9px;
+  border-radius: 50%;
+  background: #0d0708;
+  box-shadow: 0 0 2px #000;
+  transform: translate(calc(-50% + var(--px, 0px)), calc(-50% + var(--py, 0px)));
+  transition:
+    width 0.25s ease,
+    height 0.25s ease,
+    background 0.25s ease;
+}
+
+/* Specular glint */
+.t-eyes i::after {
+  content: '';
+  position: absolute;
+  left: 34%;
+  top: 22%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ffffffdd;
+  transform: translate(calc(var(--px, 0px) * 0.4), calc(var(--py, 0px) * 0.4));
+}
+
+.t-eyes.blink i:first-child {
+  transform: rotate(8deg) scaleY(0.06);
+}
+.t-eyes.blink i:last-child {
+  transform: rotate(-8deg) scaleY(0.06);
+}
+
+.t-eyes.flinch {
+  animation: t-eye-flinch 0.36s ease;
+}
+@keyframes t-eye-flinch {
+  0% {
+    filter: drop-shadow(0 0 18px rgba(255, 190, 90, 0.9));
+  }
+  30% {
+    scale: 0.88;
+    opacity: 0.35;
+  }
+  100% {
+    scale: 1;
+    opacity: 0.78;
+  }
+}
+
+/* Positions tucked in the dark edges around the menu */
+.t-eyes.e1 {
+  left: 9%;
+  top: 26%;
+  --ew: 22px;
+  --eh: 11px;
+  --egap: 16px;
+  --epx: -10px;
+  --epy: -6px;
+}
+.t-eyes.e2 {
+  right: 11%;
+  top: 21%;
+  --ew: 26px;
+  --eh: 12px;
+  --egap: 20px;
+  --epx: -12px;
+  --epy: -7px;
+}
+.t-eyes.e3 {
+  left: 16%;
+  top: 61%;
+  --ew: 18px;
+  --eh: 9px;
+  --egap: 14px;
+  --epx: -8px;
+  --epy: -5px;
+}
+.t-eyes.e4 {
+  right: 14%;
+  top: 56%;
+  --ew: 20px;
+  --eh: 10px;
+  --egap: 15px;
+  --epx: -9px;
+  --epy: -6px;
+}
+.t-eyes.e5 {
+  left: 26%;
+  top: 14%;
+  --ew: 15px;
+  --eh: 7px;
+  --egap: 12px;
+  --epx: -6px;
+  --epy: -4px;
+  opacity: 0.52;
+}
+.t-eyes.e6 {
+  right: 25%;
+  top: 76%;
+  --ew: 17px;
+  --eh: 8px;
+  --egap: 13px;
+  --epx: -7px;
+  --epy: -4px;
+  opacity: 0.55;
+}
+
+/* Awakened state after the bonfire is pressed! */
+#title[data-bonfire='lit'] .t-eyes {
+  opacity: 0.96;
+  animation: t-eyes-awaken 2.2s ease-in-out infinite;
+}
+#title[data-bonfire='lit'] .t-eyes i {
+  height: calc(var(--eh, 11px) * 1.24);
+  background: radial-gradient(circle at 50% 52%, #ffffff 0%, #ffd36e 40%, #d13f1c 92%);
+  box-shadow:
+    0 0 16px rgba(255, 198, 92, 0.95),
+    0 0 34px rgba(255, 92, 24, 0.55),
+    inset 0 0 4px rgba(80, 12, 6, 0.5);
+}
+#title[data-bonfire='lit'] .t-eyes i::before {
+  width: 4px;
+  height: 11px;
+}
+#title[data-bonfire='lit'] .t-eyes:hover {
+  filter: drop-shadow(0 0 18px rgba(72, 255, 148, 0.85));
+}
+@keyframes t-eyes-awaken {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 6px rgba(255, 154, 48, 0.45));
+  }
+  50% {
+    filter: drop-shadow(0 0 16px rgba(255, 206, 98, 0.95));
+  }
+}
+
+/* ---- Dark Souls Bonfire ---- */
+.t-bonfire {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 240px;
+  height: 165px;
+  z-index: 7;
+  cursor: pointer;
+  pointer-events: auto;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  display: grid;
+  place-items: end center;
+  outline: 0;
+}
+.t-bonfire:focus-visible .t-glow {
+  opacity: 1;
+}
+
+/* Warm flickering ground & air light pool */
+.t-glow {
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  width: 340px;
+  height: 185px;
+  transform: translateX(-50%) scale(calc(1 + var(--flare) * 0.45));
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 50% 68%,
+    rgba(255, 200, 90, 0.55) 0%,
+    rgba(255, 112, 22, 0.3) 34%,
+    rgba(160, 40, 8, 0.12) 60%,
+    rgba(0, 0, 0, 0) 78%
+  );
+  filter: blur(8px);
+  opacity: calc(0.84 + var(--flare) * 0.16);
+  animation: t-glow-flicker 2.8s ease-in-out infinite;
+  pointer-events: none;
+  transition:
+    transform 0.25s ease,
+    background 0.35s ease;
+}
+
+@keyframes t-glow-flicker {
+  0%,
+  100% {
+    opacity: 0.78;
+    transform: translateX(-50%) scale(1);
+  }
+  23% {
+    opacity: 0.95;
+    transform: translateX(-50%) scale(1.06, 1.03);
+  }
+  48% {
+    opacity: 0.72;
+    transform: translateX(-50%) scale(0.96, 1.02);
+  }
+  74% {
+    opacity: 0.92;
+    transform: translateX(-50%) scale(1.04, 1.08);
+  }
+}
+
+/* Pulse ring when bonfire is lit */
+.t-bonfire::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 42px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 198, 92, 0.9);
+  transform: translate(-50%, 50%) scale(0.4);
+  opacity: 0;
+  pointer-events: none;
+}
+.t-bonfire.burst::after {
+  animation: t-bonfire-ring 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes t-bonfire-ring {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, 50%) scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 50%) scale(5.6);
+  }
+}
+
+/* Layered flames bending with the live wind (--wind) */
+.t-flames {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  width: 78px;
+  height: 98px;
+  transform: translateX(-50%) skewX(calc(var(--wind) * -19deg)) scale(calc(1 + var(--flare) * 0.28));
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  transition: transform 0.14s linear;
+}
+
+.t-flame {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  border-radius: 52% 48% 38% 38% / 74% 72% 28% 28%;
+  transform-origin: 50% 90%;
+  filter: blur(0.6px);
+}
+
+.t-flame.f-back {
+  width: 62px;
+  height: 86px;
+  background: linear-gradient(
+    180deg,
+    rgba(190, 26, 10, 0) 0%,
+    #c72f10 42%,
+    #ff6c16 86%,
+    #ffb340 100%
+  );
+  opacity: 0.82;
+  animation: t-flame-sway 1.15s ease-in-out infinite;
+}
+.t-flame.f-mid {
+  width: 44px;
+  height: 68px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 110, 18, 0) 0%,
+    #ff6a12 40%,
+    #ffba32 84%,
+    #fff1a8 100%
+  );
+  opacity: 0.92;
+  animation: t-flame-sway 0.82s ease-in-out infinite reverse;
+}
+.t-flame.f-core {
+  width: 24px;
+  height: 44px;
+  background: linear-gradient(180deg, rgba(255, 224, 120, 0) 0%, #ffdf6b 45%, #fff8dc 95%);
+  box-shadow: 0 0 18px rgba(255, 220, 110, 0.85);
+  animation: t-flame-core 0.56s ease-in-out infinite;
+}
+
+.t-bonfire:hover .t-flames {
+  filter: brightness(1.18) drop-shadow(0 0 14px rgba(255, 150, 42, 0.65));
+}
+
+@keyframes t-flame-sway {
+  0%,
+  100% {
+    transform: translateX(-50%) scale(1, 1) rotate(-3deg);
+  }
+  35% {
+    transform: translateX(-47%) scale(0.94, 1.09) rotate(4deg);
+  }
+  70% {
+    transform: translateX(-53%) scale(1.06, 0.93) rotate(-4deg);
+  }
+}
+@keyframes t-flame-core {
+  0%,
+  100% {
+    transform: translateX(-50%) scale(1, 1);
+  }
+  50% {
+    transform: translateX(-49%) scale(0.88, 1.14);
+  }
+}
+
+/* Dark Souls coiled sword + ash mound SVG */
+.t-bonfire-svg {
+  position: relative;
+  width: 190px;
+  height: 150px;
+  z-index: 3;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.78));
+  transition:
+    opacity 0.25s ease,
+    filter 0.3s ease;
+}
+.t-bonfire-svg .sword-metal {
+  fill: #2c282b;
+  stroke: #141013;
+  stroke-width: 1.5;
+}
+.t-bonfire-svg .sword-edge {
+  stroke: #ff9c42;
+  stroke-opacity: calc(0.28 + var(--flare) * 0.68);
+  transition: stroke-opacity 0.25s ease;
+}
+.t-bonfire:hover .t-bonfire-svg .sword-edge {
+  stroke-opacity: 0.92;
+}
+
+/* Cyber Core Pylon (shown only in .cyber mode) */
+.t-cyber-core {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 140px;
+  height: 155px;
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+/* Subtle interactive shimmer hint on hover */
+.t-bonfire-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 122px;
+  transform: translateX(-50%) translateY(6px);
+  font: 500 13px/1 var(--text);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffd588;
+  text-shadow: 0 0 10px rgba(255, 130, 30, 0.85);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+}
+.t-bonfire:hover .t-bonfire-hint {
+  opacity: 0.85;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ---- Logo & Navigation (Clean Centered Dark Souls / Storybook Feel) ---- */
+#logo {
+  width: min(520px, 84vw);
+  overflow: visible;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.85));
+  transform: translate3d(calc(var(--mx) * -6px), calc(var(--my) * -4px), 0);
+  transition: filter 0.3s ease;
+}
+#logo text {
+  font: 158px var(--show);
+  fill: var(--cream);
+  transition: fill 0.2s ease;
+}
+#logo .cut {
+  fill: var(--gold);
+  transition: fill 0.2s ease;
+}
+
+#title nav {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: min(370px, 84vw);
+  margin: 2vh auto 0;
+  padding: 12px 0;
+  border-block: 1px solid transparent;
+  border-image: linear-gradient(90deg, #d8a64000, #d8a640aa, #d8a64000) 1;
+  transition: border-image 0.3s ease;
+}
+#title nav button {
+  color: var(--cream);
+  font: 400 26px/1.15 var(--show);
+  padding: 6px 48px;
+  min-height: 40px;
+  position: relative;
+  text-align: center;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+  background: linear-gradient(90deg, #d8a64000, #d8a64000) no-repeat center / 0% 100%;
+  transition:
+    transform 0.15s,
+    color 0.15s,
+    background-size 0.2s;
+}
+#title nav #start,
+#title nav #cont {
+  font-size: 34px;
+}
+#title nav button[hidden] {
+  display: none;
+}
+#title nav button:hover,
+#title nav button:focus-visible,
+#title nav button.pf {
+  color: #ffe9a8;
+  transform: scale(1.04);
+  background-image: linear-gradient(90deg, #d8a64000, #d8a6403d 30%, #d8a6403d 70%, #d8a64000);
+  background-size: 100% 100%;
+}
+#title nav button::before,
+#title nav button::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  background: var(--red);
+  clip-path: polygon(
+    50% 0,
+    60% 24%,
+    75% 17%,
+    72% 39%,
+    93% 39%,
+    78% 54%,
+    89% 64%,
+    66% 69%,
+    54% 100%,
+    46% 100%,
+    34% 69%,
+    11% 64%,
+    22% 54%,
+    7% 39%,
+    28% 39%,
+    25% 17%,
+    40% 24%
+  );
+  transform: scale(0) rotate(-60deg);
+  transition: transform 0.2s;
+}
+#title nav button::before {
+  left: 16px;
+}
+#title nav button::after {
+  right: 16px;
+}
+#title nav button:hover::before,
+#title nav button:hover::after,
+#title nav button:focus-visible::before,
+#title nav button:focus-visible::after,
+#title nav button.pf::before,
+#title nav button.pf::after {
+  transform: none;
+}
+#title nav button:disabled {
+  opacity: 0.75;
+  transform: none;
+}
+#title nav button:focus-visible {
+  outline: 0;
+}
+
+#title #best,
+#title #touch {
+  color: #e6d5b2;
+  margin: 12px 0 0;
+  font-size: 16px;
+  text-shadow: 0 2px 8px #000;
+  text-align: center;
+}
+#title #best > * {
+  display: block;
+}
+#title #best :empty {
+  display: none;
+}
+#title #hiscore {
+  color: #ffd35a;
+  font-size: 26px;
+  line-height: 1.2;
+}
+#touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  #touch {
+    display: block;
+  }
+}
+
+/* Short windows */
+@media (max-height: 760px) {
+  #title {
+    padding-bottom: 128px;
+  }
+  #logo {
+    width: min(380px, 72vw);
+  }
+  #title nav {
+    margin-top: 1vh;
+    padding: 7px 0;
+  }
+  #title nav button {
+    font-size: 22px;
+    padding: 4px 44px;
+    min-height: 34px;
+  }
+  #title nav #start,
+  #title nav #cont {
+    font-size: 28px;
+  }
+  .t-bonfire {
+    transform: translateX(-50%) scale(0.84);
+    transform-origin: bottom center;
+  }
+}
+
+/* ---- Server Room Elements (hidden in normal mode, revealed in .cyber) ---- */
+.t-server-room {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 0.25s ease;
+}
+
+/* Perspective green cyber grid floor */
+.sr-grid {
+  position: absolute;
+  left: -30%;
+  right: -30%;
+  bottom: -6%;
+  height: 52%;
+  background:
+    linear-gradient(rgba(0, 255, 118, 0.28) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 118, 0.24) 1px, transparent 1px);
+  background-size: 64px 42px;
+  transform: perspective(520px) rotateX(68deg);
+  transform-origin: 50% 0%;
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.9) 28%,
+    rgba(0, 0, 0, 1) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.9) 28%,
+    rgba(0, 0, 0, 1) 100%
+  );
+  animation: sr-grid-scroll 4.5s linear infinite;
+}
+@keyframes sr-grid-scroll {
+  from {
+    background-position:
+      0 0,
+      0 0;
+  }
+  to {
+    background-position:
+      0 42px,
+      0 0;
+  }
+}
+
+/* Overhead server aisle lights */
+.sr-ceiling {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 36%;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 110px, rgba(0, 255, 120, 0.08) 110px 114px),
+    radial-gradient(ellipse 60% 80% at 50% 0%, rgba(0, 255, 120, 0.2) 0%, transparent 72%);
+}
+
+/* Side server racks */
+.sr-racks {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: clamp(90px, 19vw, 270px);
+  display: flex;
+  gap: 10px;
+  padding: 20px 10px 0;
+  transform: translate3d(calc(var(--mx) * -10px), 0, 0);
+}
+.sr-racks.left {
+  left: -8px;
+  transform: perspective(700px) rotateY(22deg) translate3d(calc(var(--mx) * -8px), 0, 0);
+  transform-origin: left center;
+}
+.sr-racks.right {
+  right: -8px;
+  transform: perspective(700px) rotateY(-22deg) translate3d(calc(var(--mx) * -8px), 0, 0);
+  transform-origin: right center;
+}
+.sr-rack {
+  flex: 1;
+  height: 100%;
+  background: linear-gradient(180deg, #051109 0%, #030a05 100%);
+  border: 1px solid rgba(0, 255, 118, 0.22);
+  box-shadow:
+    inset 0 0 24px rgba(0, 255, 110, 0.08),
+    0 0 28px rgba(0, 0, 0, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 7px;
+}
+.sr-unit {
+  height: 22px;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 255, 110, 0.07) 0 4px, transparent 4px 8px),
+    linear-gradient(180deg, #092112 0%, #041008 100%);
+  border: 1px solid rgba(0, 255, 118, 0.16);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding-right: 6px;
+}
+.sr-unit i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #2bff88;
+  box-shadow: 0 0 7px #2bff88;
+  animation: sr-led 1.4s steps(2, end) infinite;
+}
+.sr-unit i.alt {
+  background: #8cffc1;
+  box-shadow: 0 0 6px #8cffc1;
+  animation-duration: 0.72s;
+}
+.sr-unit i.warn {
+  background: #d8ff3e;
+  box-shadow: 0 0 6px #d8ff3e;
+  animation-duration: 2.3s;
+}
+.sr-unit:nth-child(2n) i {
+  animation-delay: -0.4s;
+}
+.sr-unit:nth-child(3n) i {
+  animation-delay: -0.9s;
+}
+.sr-unit:nth-child(5n) i {
+  animation-delay: -1.3s;
+}
+@keyframes sr-led {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  56%,
+  100% {
+    opacity: 0.18;
+  }
+}
+
+/* Scanlines & vignette */
+.sr-scanlines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.24) 0px,
+    rgba(0, 0, 0, 0.24) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+/* Diegetic green HUD telemetry */
+.sr-hud {
+  position: absolute;
+  z-index: 7;
+  font: 600 12px/1.5 var(--text);
+  letter-spacing: 0.12em;
+  color: #49ff96;
+  text-shadow: 0 0 10px rgba(0, 255, 118, 0.75);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.sr-hud.tl {
+  top: 20px;
+  left: 22px;
+  text-align: left;
+}
+.sr-hud.tr {
+  top: 20px;
+  right: 22px;
+  text-align: right;
+}
+
+/* Restore button in corner when in cyber mode */
+#cyber-exit {
+  position: absolute;
+  right: 22px;
+  bottom: 20px;
+  z-index: 9;
+  display: none;
+  min-height: 36px;
+  padding: 6px 14px;
+  font: 700 12px/1 var(--text);
+  letter-spacing: 0.14em;
+  color: #5dff9f;
+  background: rgba(2, 22, 10, 0.85);
+  border: 1px solid rgba(57, 255, 136, 0.55);
+  box-shadow: 0 0 16px rgba(0, 255, 118, 0.25);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+#cyber-exit:hover {
+  background: #39ff88;
+  color: #021409;
+  box-shadow: 0 0 22px rgba(57, 255, 136, 0.85);
+}
+
+/* ---- Glitch Transition Overlay ---- */
+#title-glitch {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  opacity: 0;
+}
+#title.glitching #title-glitch {
+  opacity: 1;
+  animation: t-glitch-flash 0.95s steps(6, end) forwards;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 255, 118, 0.22) 0px,
+    transparent 3px,
+    rgba(0, 0, 0, 0.6) 6px,
+    rgba(57, 255, 136, 0.18) 12px
+  );
+}
+#title.glitching {
+  animation: t-screen-shake 0.9s steps(8, end);
+}
+#title.glitching #logo {
+  animation: t-logo-glitch 0.9s steps(6, end);
+}
+@keyframes t-glitch-flash {
+  0% {
+    opacity: 0.95;
+    clip-path: inset(12% 0 64% 0);
+  }
+  16% {
+    opacity: 1;
+    clip-path: inset(48% 0 18% 0);
+    background-color: rgba(0, 255, 118, 0.28);
+  }
+  33% {
+    opacity: 0.9;
+    clip-path: inset(0% 0 0% 0);
+    background-color: rgba(255, 255, 255, 0.16);
+  }
+  50% {
+    opacity: 1;
+    clip-path: inset(70% 0 6% 0);
+    background-color: rgba(0, 255, 118, 0.35);
+  }
+  68% {
+    opacity: 0.7;
+    clip-path: inset(20% 0 55% 0);
+  }
+  85% {
+    opacity: 0.45;
+    clip-path: inset(0% 0 0% 0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes t-screen-shake {
+  0% {
+    transform: translate(0, 0);
+    filter: hue-rotate(0deg) contrast(1);
+  }
+  15% {
+    transform: translate(-10px, 4px) skewX(6deg);
+    filter: hue-rotate(90deg) contrast(1.8);
+  }
+  30% {
+    transform: translate(12px, -6px) skewX(-5deg);
+    filter: invert(0.85) hue-rotate(120deg);
+  }
+  45% {
+    transform: translate(-7px, -3px);
+    filter: saturate(3) contrast(2);
+  }
+  60% {
+    transform: translate(8px, 5px) skewX(4deg);
+    filter: hue-rotate(60deg) brightness(1.4);
+  }
+  75% {
+    transform: translate(-4px, 2px);
+    filter: contrast(1.5);
+  }
+  100% {
+    transform: translate(0, 0);
+    filter: none;
+  }
+}
+@keyframes t-logo-glitch {
+  0% {
+    transform: translate(-12px, 3px);
+    filter: drop-shadow(8px 0 0 #00ff6a) drop-shadow(-8px 0 0 #ff2a55);
+  }
+  30% {
+    transform: translate(10px, -4px);
+    filter: drop-shadow(-10px 0 0 #00ff6a) drop-shadow(6px 0 0 #ffffff);
+  }
+  60% {
+    transform: translate(-5px, 2px);
+    filter: drop-shadow(5px 0 0 #00ff6a);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+/* ---- Full Green Cyber Server Room State ---- */
+#title.cyber {
+  background:
+    radial-gradient(
+      ellipse 56% 42% at 50% 88%,
+      rgba(0, 255, 118, 0.24) 0%,
+      rgba(0, 72, 32, 0.22) 45%,
+      rgba(0, 8, 4, 0) 100%
+    ),
+    linear-gradient(180deg, #010a05 0%, #02140a 52%, #010b06 100%);
+}
+#title.cyber::before {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(0, 255, 118, 0.04) 0%,
+    rgba(0, 12, 6, 0.62) 78%,
+    rgba(0, 3, 1, 0.92) 100%
+  );
+}
+#title.cyber .t-server-room {
+  opacity: 1;
+}
+#title.cyber .sr-hud {
+  opacity: 0.92;
+}
+#title.cyber #cyber-exit {
+  display: inline-flex;
+  align-items: center;
+}
+
+#title.cyber .t-cloud {
+  opacity: 0;
+}
+
+#title.cyber .t-bonfire-svg,
+#title.cyber .t-flames,
+#title.cyber .t-bonfire-hint {
+  opacity: 0;
+}
+#title.cyber .t-cyber-core {
+  opacity: 1;
+}
+#title.cyber .t-glow {
+  background: radial-gradient(
+    ellipse at 50% 68%,
+    rgba(72, 255, 148, 0.58) 0%,
+    rgba(0, 210, 96, 0.28) 38%,
+    rgba(0, 90, 42, 0.14) 64%,
+    rgba(0, 0, 0, 0) 80%
+  );
+}
+
+/* Eyes turn into glowing green scanner optics */
+#title.cyber .t-eyes {
+  opacity: 0.92;
+  animation: none;
+}
+#title.cyber .t-eyes i {
+  border-radius: 4px;
+  height: var(--eh, 11px);
+  background: radial-gradient(circle at 50% 50%, #eafff2 0%, #39ff88 45%, #064d24 95%);
+  box-shadow:
+    0 0 12px #39ff88,
+    0 0 26px rgba(0, 255, 118, 0.55);
+}
+#title.cyber .t-eyes i::before {
+  background: #00240f;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+}
+
+/* Cyber Logo */
+#title.cyber #logo {
+  filter: drop-shadow(0 0 16px rgba(0, 255, 118, 0.7)) drop-shadow(3px 0 0 rgba(0, 255, 118, 0.35));
+}
+#title.cyber #logo text {
+  fill: #ccffe0;
+}
+#title.cyber #logo .cut {
+  fill: #39ff88;
+}
+
+/* Cyber Nav Menu */
+#title.cyber nav {
+  border-image: linear-gradient(90deg, #00ff7600, #39ff88cc, #00ff7600) 1;
+}
+#title.cyber nav button {
+  color: #8dffc0;
+  font-family: var(--text);
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px rgba(0, 255, 118, 0.55);
+}
+#title.cyber nav #start,
+#title.cyber nav #cont {
+  font-size: 25px;
+  color: #e6fff0;
+}
+#title.cyber nav button:hover,
+#title.cyber nav button:focus-visible,
+#title.cyber nav button.pf {
+  color: #ffffff;
+  background-image: linear-gradient(
+    90deg,
+    #00ff7600,
+    rgba(0, 255, 118, 0.22) 25%,
+    rgba(0, 255, 118, 0.22) 75%,
+    #00ff7600
+  );
+}
+#title.cyber nav button::before,
+#title.cyber nav button::after {
+  width: auto;
+  height: auto;
+  margin-top: 0;
+  top: 50%;
+  transform: translateY(-50%) scale(0);
+  background: none;
+  clip-path: none;
+  color: #39ff88;
+  font-weight: 700;
+  text-shadow: 0 0 8px #39ff88;
+}
+#title.cyber nav button::before {
+  content: '[';
+  left: 16px;
+}
+#title.cyber nav button::after {
+  content: ']';
+  right: 16px;
+}
+#title.cyber nav button:hover::before,
+#title.cyber nav button:hover::after,
+#title.cyber nav button:focus-visible::before,
+#title.cyber nav button:focus-visible::after,
+#title.cyber nav button.pf::before,
+#title.cyber nav button.pf::after {
+  transform: translateY(-50%) scale(1);
+}
+#title.cyber #best,
+#title.cyber #touch {
+  color: #49ff96;
+  font-family: var(--text);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 8px rgba(0, 255, 118, 0.65);
+}
+
+/* Reduced motion safety */
+@media (prefers-reduced-motion: reduce) {
+  .t-cloud,
+  .t-flame,
+  .t-glow,
+  .sr-grid,
+  .sr-unit i {
+    animation: none !important;
+  }
+}
+
+/* The Testing menu (ui/testMenu.js), there for now */
+#tests {
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: #2b223399;
+  overflow: auto;
+}
+#tests h2 {
+  font-size: 42px;
+}
+#tests .paper {
+  width: min(520px, 100%);
+  margin: auto;
+}
+#tests .tmodes {
+  display: grid;
+  gap: 0;
+  margin: 6px 0 12px;
+}
+#tests .tmodes button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 18px;
+  text-align: left;
+}
+#tests .tmodes small {
+  font-weight: 500;
+  opacity: 0.8;
+}

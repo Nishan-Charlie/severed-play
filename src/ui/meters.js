@@ -4,8 +4,17 @@
 import { V, cam } from '../core/core.js';
 import { G, P, L } from '../core/state.js';
 import { STATUS, AIL } from '../combat/status.js';
-const LAST = { bleed: 0.9, frost: 5.5, poison: 7, curse: 7, burn: 5, disease: 12, slow: 4.5 },
-  PLAST = { bleed: 0.9, frost: 4, poison: 6, curse: 8, burn: 5, disease: 14, slow: 5 };
+const LAST = {
+    bleed: 0.9,
+    frost: 5.5,
+    poison: 7,
+    curse: 7,
+    burn: 5,
+    disease: 12,
+    shock: 0.9,
+    slow: 4.5,
+  },
+  PLAST = { bleed: 0.9, frost: 4, poison: 6, curse: 8, burn: 5, disease: 14, shock: 0.9, slow: 5 };
 const box = document.createElement('div');
 box.id = 'meters';
 document.getElementById('hud').append(box);

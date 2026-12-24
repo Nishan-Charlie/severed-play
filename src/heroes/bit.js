@@ -1,8 +1,8 @@
 // Bit: a hero from a much older game, who still plays by its rules
-import { THREE, scene, rnd, TAU, V, yawTo, dist } from '../core/core.js';
-import { puff, sparks, ringFx, sfx } from '../effects/fx.js';
-import { G, P, has, shake, slowmo } from '../core/state.js';
-import { burst, shoot, thrown, heal } from '../combat/combat.js';
+import { scene, rnd } from '../core/core.js';
+import { puff, sfx } from '../effects/fx.js';
+import { P, has, shake, slowmo } from '../core/state.js';
+import { burst, shoot, thrown } from '../combat/combat.js';
 import { num } from '../ui/ui.js';
 const GR = 0x8cf06a;
 let shots = 0,
@@ -40,8 +40,8 @@ export default {
     ],
     throw: ['block', 'Block', 'Throws a solid block that bounces between enemies.'],
   },
-  stats: { vig: 9, end: 11, str: 10, dex: 11, int: 13, arc: 10 },
-  grades: { int: 'C', dex: 'C' },
+  stats: { vig: 9, end: 11, str: 10, dex: 11, arc: 13 },
+  grades: { arc: 'C', dex: 'C' },
   cost: { light: 3, heavy: 24, special: 0 },
   badge: {
     special: () => (state ? Math.ceil(state.t) + 's' : P.cd > 0 ? Math.ceil(P.cd) + 's' : ''),

@@ -2,6 +2,7 @@
 import RAPIER from 'rapier';
 import {
   THREE,
+  gfx,
   scene,
   TAU,
   rnd,
@@ -11,6 +12,7 @@ import {
   inkWorld as ink,
   inked,
 } from '../core/core.js';
+import { skin } from '../surface/skin.js';
 import { puff } from '../effects/fx.js';
 import { floorArt } from './arenas.js';
 import { hash, biomeIndex, trail, biomeAt } from './terrainNoise.js';
@@ -43,6 +45,7 @@ import {
 import { EB, BIOMES } from './regions.js';
 import { props } from './debris.js';
 import { ROOM, bound, ARK, HI, HJ, AR, shade } from './stage.js';
+import { groundLayout, bareAt } from './groundLayout.js';
 
 /* ── the endless map ──
    The world is made of 32 m squares. Squares ahead of the player are built a step per frame, squares far behind are dropped. */
@@ -744,7 +747,7 @@ function paintGround(c) {
       x.anisotropy = 4;
       const m = mesh(
         new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2),
-        toon(0xffffff, { map: x, alphaTest: 0.5 }),
+        skin(toon(0xffffff, { map: x, alphaTest: 0.5 }), 'ground'),
       );
       m.castShadow = false;
       m.removeFromParent();
@@ -818,28 +821,24 @@ function paintGround(c) {
         g.stroke();
       }
     }
-  if (AR.puddle)
-    for (let a = -1; a <= 4; a++)
-      for (let b = -1; b <= 4; b++) {
-        const I = Math.floor((X - H) / 8) + a,
-          J = Math.floor((Z - H) / 8) + b;
-        if (hash(I, J, 91) > AR.puddle) continue;
-        const u = px((I + hash(I, J, 92)) * 8),
-          v = pz((J + hash(I, J, 93)) * 8),
-          rx = (1.2 + hash(I, J, 94) * 2.2) * 16,
-          rz = rx * (0.5 + hash(I, J, 95) * 0.3),
-          ro = hash(I, J, 96) * 3;
-        g.globalAlpha = 0.62;
-        g.fillStyle = '#16262a';
-        g.beginPath();
-        g.ellipse(u, v, rx, rz, ro, 0, TAU);
-        g.fill();
-        g.globalAlpha = 0.22;
-        g.fillStyle = '#9ec0c6';
-        g.beginPath();
-        g.ellipse(u - rx * 0.15, v - rz * 0.2, rx * 0.6, rz * 0.45, ro, 0, TAU);
-        g.fill();
-      }
+  // standing water from the chamber's ground layout (groundLayout.js): a wet stain a little wider than the water surface
+  // src/surface/ draws on top, so the ground still looks wet when the surface library is off
+  for (const q of groundLayout()) {
+    if (q.k !== 'pool' && q.k !== 'puddle') continue;
+    const R = Math.max(q.rx, q.rz) + 1;
+    if (Math.abs(q.x - X) > H + R || Math.abs(q.z - Z) > H + R) continue;
+    const u = px(q.x),
+      v = pz(q.z);
+    g.globalAlpha = 0.35;
+    g.fillStyle = q.k === 'pool' ? '#1b2418' : '#1d2a2c';
+    g.beginPath();
+    g.ellipse(u, v, q.rx * 17.5, q.rz * 17.5, q.ro, 0, TAU);
+    g.fill();
+    g.globalAlpha = 0.5;
+    g.beginPath();
+    g.ellipse(u, v, q.rx * 14.5, q.rz * 14.5, q.ro, 0, TAU);
+    g.fill();
+  }
   const flag = (x, z, w, d, ro) => {
     g.save();
     g.translate(px(x), pz(z));
@@ -928,6 +927,7 @@ function growGrass(c) {
           ROOM.code(x, z) > 7 ||
           ROOM.pit(x, z, 0.5))) ||
       trail(x, z) > 0.3 ||
+      bareAt(x, z) ||
       c.walls.some((w) => inWall(w, x, z, 0.05)) ||
       c.rocks.some((q) => Math.hypot(q.x - x, q.z - z) < q.r)
     )
@@ -1001,11 +1001,16 @@ function drop(k) {
   });
   c.g.removeFromParent();
 }
+// shown once its shaders are ready: a kind of scenery not seen before would stop the game for half a second otherwise
+function reveal(c) {
+  if (window.__manual) c.g.visible = true;
+  else gfx.compile(c.g).then(() => (c.g.visible = true));
+}
 const advance = (c) => {
   if (c.step === 0) paintGround(c);
   else if (c.step === 1) {
     growGrass(c);
-    c.g.visible = true;
+    reveal(c);
   }
   c.step++;
 };

@@ -6,14 +6,14 @@ import { WEAPONS_FIRST } from './weaponsFirst.js';
 import { WEAPONS_CLASSIC } from './weaponsClassic.js';
 import { WEAPONS_RARE } from './weaponsRare.js';
 import { WEAPONS_JOKE } from './weaponsJoke.js';
+import { WEAPONS_ELEMENTAL } from './weaponsElemental.js';
 
 export const STATS = {
   vig: ['Vigour', '8 more health, better resistance'],
   end: ['Endurance', 'More stamina, faster recovery'],
   str: ['Strength', 'Heavy weapons, breaks guards'],
   dex: ['Dexterity', 'Fast weapons, quicker swings'],
-  int: ['Intellect', 'Magic weapons and charms'],
-  arc: ['Arcane', 'Status effects build faster, better finds'],
+  arc: ['Arcane', 'Magic weapons and charms, faster ailments, better finds'],
 };
 export const GRADE = { S: 0.06, A: 0.048, B: 0.036, C: 0.026, D: 0.016, E: 0.008 };
 export const AFFIX = {
@@ -23,17 +23,48 @@ export const AFFIX = {
   rimed: ['Rimed', 'Builds frostbite', 'frost'],
   venom: ['Venomous', 'Builds poison', 'poison'],
   hexed: ['Hexed', 'Builds curse', 'curse'],
+  charged: ['Charged', 'Builds shock', 'shock'],
+  scorching: ['Scorching', 'Builds burn', 'burn'],
   mighty: ['Mighty', 'Deals 18% more damage'],
   thirsty: ['Thirsty', 'Heals 1 health per hit'],
 };
 // every weapon, in the order the Weapon Rack lists them
-export const WEAPONS = [...WEAPONS_FIRST, ...WEAPONS_CLASSIC, ...WEAPONS_RARE, ...WEAPONS_JOKE];
-export const TIER = ['Normal', 'Bronze', 'Gold', 'Legendary'],
-  TIER_C = ['#e8e2d4', '#d89a5a', '#ffd24a', '#ff7ae0'];
-// tiers roll 62 / 26 / 10 / 2 in a plain chest; luck and Arcane push the roll up. A weapon only appears at its floor tier or above
+export const WEAPONS = [
+  ...WEAPONS_FIRST,
+  ...WEAPONS_CLASSIC,
+  ...WEAPONS_RARE,
+  ...WEAPONS_JOKE,
+  ...WEAPONS_ELEMENTAL,
+];
+export const TIER = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'],
+  TIER_C = ['#d9cdb8', '#6fd95c', '#4db4ff', '#c86bff', '#ffc02e'];
+// tiers roll 50 / 28 / 14 / 6 / 2 in a plain chest; luck and Arcane push the roll up. A weapon only appears at its floor tier or above
+const CUT = [0, 0.5, 0.78, 0.92, 0.98],
+  push = (luck) => luck * 0.5 + 0.02 * (stat('arc') - 10);
 export const rollTier = (luck = 0) => {
-  const r = Math.random() + luck * 0.5 + 0.02 * (stat('arc') - 10);
-  return r > 0.98 ? 3 : r > 0.88 ? 2 : r > 0.62 ? 1 : 0;
+  const r = Math.random() + push(luck);
+  return CUT.findLastIndex((c, i) => !i || r > c);
+};
+/** the real chance of each tier with this much luck, 0 to 1: what the chest screen shows is what rollTier does */
+export const odds = (luck = 0) => {
+  const over = CUT.map((c, i) => (i ? Math.min(1, Math.max(0, 1 - c + push(luck))) : 1));
+  return over.map((v, i) => v - (over[i + 1] ?? 0));
+};
+// what a chest of each tier can hold, in percent: a better chest only betters the odds, it promises nothing
+const INSIDE = [
+  [76, 18, 5, 0.9, 0.1],
+  [46, 36, 14, 3.4, 0.6],
+  [24, 32, 30, 11.5, 2.5],
+  [11, 20, 31, 29, 9],
+  [5, 11, 22, 34, 28],
+];
+export const inside = (chest) => INSIDE[chest].map((v) => v / 100);
+export const rollInside = (chest) => {
+  let r = Math.random() * 100;
+  return Math.max(
+    0,
+    INSIDE[chest].findIndex((v) => (r -= v) < 0),
+  );
 };
 export function makeWeapon(round, luck = 0, notId, tier) {
   const t = tier ?? rollTier(luck),
@@ -47,7 +78,7 @@ export function dress(id, tier, affix, lvl) {
     tier,
     affix,
     lvl,
-    mult: (1 + 0.13 * tier) * (1 + 0.075 * lvl),
+    mult: (1 + 0.1 * tier) * (1 + 0.075 * lvl),
     label: `${TIER[tier]}${affix ? ' ' + AFFIX[affix][0].toLowerCase() : ''}`,
   };
 }

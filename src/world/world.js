@@ -47,8 +47,10 @@ export {
   room,
   spikeState,
   groundAt,
+  stepAt,
   pitAt,
   hazAt,
+  iceAt,
   flat,
   roomSpawn,
   gen,
@@ -56,6 +58,8 @@ export {
   pull,
   newWorld,
   makeArena,
+  arenaNow,
+  dropLoose,
 } from './stage.js';
 import './stageDressing.js';
 export { drawMini } from './minimap.js';

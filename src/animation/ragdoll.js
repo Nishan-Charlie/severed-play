@@ -19,7 +19,6 @@ const slots = [],
   UPX = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2),
   Q0 = new THREE.Quaternion();
 const _v = new THREE.Vector3(),
-  _w = new THREE.Vector3(),
   _q = new THREE.Quaternion();
 function slot() {
   let s = slots.find((s) => !s.f);
@@ -48,7 +47,9 @@ function slot() {
 }
 // shape of each bone in its pivot's own space (unscaled): radius, half height, centre, axis the capsule runs along
 function shape(f, k) {
-  const w = f.bw || 1;
+  const w = f.bw || 1,
+    own = f.ragS?.[{ B: 'A', BB: 'AA', R: 'L', RR: 'LL' }[k] || k];
+  if (own) return own; // a hero with its own skeleton sizes its own capsules
   switch (k) {
     case 'torso':
       return f.chest ? [0.2 * w, 0.07, 0, -0.05, 0, 'y', 2] : [0.22 * w, 0.18, 0, 0.16, 0, 'y', 2];
@@ -184,7 +185,7 @@ export function ragdoll(f, { dir = 0, power = 1, vel = null, life = 2.6, hold = 
   s.hold = hold;
   s.S = S;
   live.push(s);
-  f.cape && (f.cape.visible = true);
+  f.cape && (f.cape.visible = !f.sk); // a Blender hero wears its own
   f.rag = {
     slot: s,
     posed() {
@@ -246,4 +247,3 @@ export function stepRagdolls(dt) {
     }
   }
 }
-export const ragCount = () => live.length;

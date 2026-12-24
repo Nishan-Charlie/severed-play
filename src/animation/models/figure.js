@@ -1,10 +1,12 @@
 // Turns a body definition (DEF = HERO + FOE + later additions) into a posable figure: welded bones, knee/elbow cuts, cape, stance.
 import { THREE, toon, ink, mesh, scene, weld, piece, rnd, rim } from '../../core/core.js';
+import { skin } from '../../surface/skin.js';
 import { H } from './kit.js';
 import { HERO } from './heroFigures.js';
 import { FOE } from './foeFigures.js';
+import { FOLK } from './folkFigures.js';
 
-const DEF = { ...HERO, ...FOE },
+const DEF = { ...HERO, ...FOE, ...FOLK },
   cache = {};
 // figures with knees and elbows; the rest are small or numerous and stay simple to keep drawing cheap
 const JOINTED = new Set([
@@ -76,10 +78,24 @@ function geo(n) {
   o.R = o.L;
   if (!o.B) o.B = o.A;
   o.face = d.face?.();
+  o.faceG = d.faceG?.(); // a hero's own face surface, shaped to its head
   if (!d.pre) split(o, d, n);
   return (cache[n] = o);
 } // d.pre: the bones come already cut and welded
 const patch = new THREE.SphereGeometry(0.303, 20, 16, H - 0.95, 1.9, 0.86, 1.42);
+{
+  // a speck of a drawn face always stays in the scene. Most enemies are puppets now and have none, so without it the face
+  // shader would be built the first time one of the older figures turned up, in the middle of a fight
+  const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  const o = new THREE.Mesh(patch, toon(0xffffff, { map: t, transparent: true, alphaTest: 0.35 }));
+  o.receiveShadow = true;
+  o.frustumCulled = false;
+  o.scale.setScalar(1e-4);
+  o.position.y = -50;
+  scene.add(o);
+}
 const capeG = () => {
   const g = new THREE.PlaneGeometry(0.62, 1, 6, 8);
   g.translate(0, -0.5, 0);
@@ -94,8 +110,8 @@ export function figure(n, scale = 1) {
     b = new THREE.Group();
   g.add(b);
   g.scale.setScalar(S);
-  const m = rim(toon(0xffffff, { vertexColors: true })),
-    wm = rim(toon(0xffffff, { vertexColors: true })),
+  const m = skin(rim(toon(0xffffff, { vertexColors: true })), 'figure'),
+    wm = skin(rim(toon(0xffffff, { vertexColors: true })), 'figure'),
     parts = [];
   const add = (q, p, mat = m) => {
     const o = mesh(q, mat, 0, 0, 0, p);
@@ -112,25 +128,34 @@ export function figure(n, scale = 1) {
     return o;
   };
   const w = n === 'brute' || n === 'warden' ? 1.6 : n === 'knight' ? 1.3 : 1;
+  // a hero with its own skeleton (d.sk) sets its joint lengths; everyone else shares the defaults above
+  const K = d.sk || {},
+    hip = K.hip ?? 0.6,
+    hx = K.hx ?? 0.13 * w,
+    sp_ = K.SP ?? SP,
+    el = K.EL ?? EL,
+    wr = K.WR ?? WR,
+    kn = K.KN ?? KN,
+    an = K.AN ?? AN;
   const q4 = d.quad,
     fl = d.wing,
-    L = fl ? piv(-0.06, 1.28, 0, b) : q4 ? piv(-0.15, 0.42, 0.27, b) : piv(-0.13 * w, 0.6, 0, b),
-    R = fl ? piv(0.06, 1.28, 0, b) : q4 ? piv(0.15, 0.42, 0.27, b) : piv(0.13 * w, 0.6, 0, b),
-    torso = piv(0, fl ? 1.4 : q4 ? 0.44 : 0.6, 0, b),
-    chest = G.chest ? piv(0, SP, 0, torso) : null,
+    L = fl ? piv(-0.06, 1.28, 0, b) : q4 ? piv(-0.15, 0.42, 0.27, b) : piv(-hx, hip, 0, b),
+    R = fl ? piv(0.06, 1.28, 0, b) : q4 ? piv(0.15, 0.42, 0.27, b) : piv(hx, hip, 0, b),
+    torso = piv(0, fl ? 1.4 : q4 ? 0.44 : hip, 0, b),
+    chest = G.chest ? piv(0, sp_, 0, torso) : null,
     up = chest || torso,
-    uy = chest ? SP : 0,
-    head = q4 ? piv(0, 0.2, 0.42, torso) : piv(0, HEAD0 - uy, 0, up),
+    uy = chest ? sp_ : 0,
+    head = q4 ? piv(0, 0.2, 0.42, torso) : piv(0, (K.head ?? HEAD0) - uy, 0, up),
     A = fl
       ? piv(0.13, 0.05, 0, torso)
       : q4
         ? piv(0.15, 0.42, -0.3, b)
-        : piv(0.3 * w, 0.5 - uy, 0, up, 'YXZ'),
+        : piv(K.sx ?? 0.3 * w, (K.sy ?? 0.5) - uy, 0, up, 'YXZ'),
     B = fl
       ? piv(-0.13, 0.05, 0, torso)
       : q4
         ? piv(-0.15, 0.42, -0.3, b)
-        : piv(-0.3 * w, 0.5 - uy, 0, up, 'YXZ');
+        : piv(-(K.sx ?? 0.3 * w), (K.sy ?? 0.5) - uy, 0, up, 'YXZ');
   if (!q4 && !fl) L.rotation.order = R.rotation.order = 'ZXY'; // roll outside pitch, so leg IK can lean a leg sideways and still bend the knee in its own plane
   add(G.L, L);
   add(G.L, R);
@@ -150,39 +175,40 @@ export function figure(n, scale = 1) {
     hand = A,
     handB = B;
   if (G.LL) {
-    LL = piv(0, -KN, 0, L);
-    RR = piv(0, -KN, 0, R);
+    LL = piv(0, -kn, 0, L);
+    RR = piv(0, -kn, 0, R);
     add(G.LL, LL);
     add(G.LL, RR);
     if (G.LF) {
-      LF = piv(0, -AN, 0, LL);
-      RF = piv(0, -AN, 0, RR);
+      LF = piv(0, -an, 0, LL);
+      RF = piv(0, -an, 0, RR);
       add(G.LF, LF);
       add(G.LF, RF);
     }
   }
   if (G.AA) {
-    AA = piv(0, 0, EL, A);
-    BB = piv(0, 0, EL, B);
+    AA = piv(0, 0, el, A);
+    BB = piv(0, 0, el, B);
     add(G.AA, AA);
     add(G.BB, BB);
     if (G.AH) {
-      WA = piv(0, 0, WR, AA);
-      WB = piv(0, 0, WR, BB);
+      WA = piv(0, 0, wr, AA);
+      WB = piv(0, 0, wr, BB);
       add(G.AH, WA);
       add(G.BH || G.AH, WB);
-      hand = piv(0, 0, -EL - WR, WA);
-      handB = piv(0, 0, -EL - WR, WB);
+      // weapons are drawn with their grip 0.5 along the hand's z: put that point gz past the wrist, in the fist
+      hand = piv(0, 0, K.gz != null ? K.gz - 0.5 : -EL - WR, WA);
+      handB = piv(0, 0, hand.position.z, WB);
     } else {
-      hand = piv(0, 0, -EL, AA);
-      handB = piv(0, 0, -EL, BB);
+      hand = piv(0, 0, -el, AA);
+      handB = piv(0, 0, -el, BB);
     }
   }
   let blade = null;
   if (G.W) blade = add(G.W, hand, wm);
   if (G.WB) blade = add(G.WB, handB, wm);
   const f = new THREE.Mesh(
-    d.flat ? new THREE.PlaneGeometry(0.5, 0.5) : patch,
+    d.flat ? new THREE.PlaneGeometry(0.5, 0.5) : G.faceG || patch,
     toon(0xffffff, { map: G.face || null, transparent: true, alphaTest: 0.35 }),
   );
   f.visible = !!G.face;
@@ -194,6 +220,7 @@ export function figure(n, scale = 1) {
     0.27 - (d.fs ? 0.02 : 0),
     d.flat ? 0.255 : d.fs && n !== 'knight' && n !== 'barnaby' ? 0.052 : 0.002,
   );
+  if (d.fp) f.position.set(...d.fp); // a hero with its own head shape places its face itself
   hm.add(f);
   let cape = null;
   if (d.cape) {
@@ -223,6 +250,15 @@ export function figure(n, scale = 1) {
     tuck: 0,
     pf: 0,
     st: STANCE[n] || STANCE.any,
+    kn,
+    an,
+    ah: K.AH ?? AH,
+    hip,
+    hx,
+    sp0: sp_,
+    drop: K.drop ?? 1,
+    neck: K.neck,
+    ragS: K.rag,
     n,
     quad: !!d.quad,
     wing: !!d.wing,
@@ -265,9 +301,9 @@ export const STANCE = {
     [-0.1, 1.05, -0.45],
   ],
   ren: [
-    [0.55, 0.8, -0.55],
-    [0.45, 0.95, -0.95],
-  ],
+    [0.22, 1.42, -0.32],
+    [-0.18, 1.48, -0.24],
+  ], // relaxed: both arms hang at his sides, just ahead of the hips, elbows soft, and swing with the stride
   isolde: [
     [0.12, 0.95, -2.5],
     [-0.25, 1.15, -0.35],

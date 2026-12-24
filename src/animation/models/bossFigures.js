@@ -1,9 +1,11 @@
 // Act I bosses: Reactor Rex and the Golden Idol, plus boss props (crowns, crates, masks). Behaviour lives in enemies.js.
 import { THREE, V, toon, ink, mesh, scene, piece, RB, rnd, TAU, rim } from '../../core/core.js';
+import { skin } from '../../surface/skin.js';
 import { Rig } from '../rig.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
+  bakedPart,
   GLD3,
   t,
   s,
@@ -35,29 +37,7 @@ function baked(id, p, r, sc) {
   const d = BJ?.[id];
   if (!d) return null;
   try {
-    const b = (s, T) => new T(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer),
-      u = b(d.p, Int16Array),
-      nn = b(d.n, Int8Array),
-      cc = b(d.c, Uint8Array),
-      n = u.length,
-      P = new Float32Array(n),
-      N = new Float32Array(n),
-      C = new Float32Array(n),
-      col = new THREE.Color();
-    for (let i = 0; i < n; i++) {
-      P[i] = (u[i] / 32767) * d.scale;
-      N[i] = nn[i] / 127;
-    }
-    for (let i = 0; i < n; i += 3) {
-      col.setRGB(cc[i] / 255, cc[i + 1] / 255, cc[i + 2] / 255, THREE.SRGBColorSpace);
-      col.toArray(C, i);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-    const o = piece([g, '#fff', p, r, sc]);
-    o.setAttribute('color', new THREE.BufferAttribute(C, 3));
-    return o;
+    return bakedPart(d, p, r, sc);
   } catch (e) {
     console.warn('boss model', id, e);
     return null;
@@ -325,8 +305,8 @@ export function rexFigure(scale = 1) {
   const R = rexGeo(),
     g = new THREE.Group(),
     b = new THREE.Group(),
-    m = rim(toon(0xffffff, { vertexColors: true })),
-    wm = rim(toon(0xffffff, { vertexColors: true })),
+    m = skin(rim(toon(0xffffff, { vertexColors: true })), 'figure'),
+    wm = skin(rim(toon(0xffffff, { vertexColors: true })), 'figure'),
     parts = [];
   g.add(b);
   g.scale.setScalar(scale);
@@ -390,16 +370,16 @@ export function rexFigure(scale = 1) {
     x.beginPath();
     x.arc(36, 34, 13, 0, TAU);
     x.fill();
-    x.font = 'bold 26px Arial,sans-serif';
+    x.font = 'bold 26px Grenze, Georgia, serif';
     x.textAlign = 'left';
     x.fillStyle = '#ffffff';
     x.fillText(sub, 58, 44);
     x.textAlign = 'center';
     let fs = 112;
-    x.font = `900 ${fs}px Impact,"Arial Black",sans-serif`;
+    x.font = `900 ${fs}px Grenze, Georgia, serif`;
     while (x.measureText(txt).width > 470 && fs > 40) {
       fs -= 6;
-      x.font = `900 ${fs}px Impact,"Arial Black",sans-serif`;
+      x.font = `900 ${fs}px Grenze, Georgia, serif`;
     }
     x.lineWidth = 10;
     x.strokeStyle = '#000';
@@ -718,8 +698,8 @@ export function idolFigure(scale = 1) {
     S = 2 * scale,
     g = new THREE.Group(),
     b = new THREE.Group(),
-    m = rim(toon(0xffffff, { vertexColors: true })),
-    wm = rim(toon(0xffffff, { vertexColors: true })),
+    m = skin(rim(toon(0xffffff, { vertexColors: true })), 'figure'),
+    wm = skin(rim(toon(0xffffff, { vertexColors: true })), 'figure'),
     parts = [];
   g.add(b);
   g.scale.setScalar(S);

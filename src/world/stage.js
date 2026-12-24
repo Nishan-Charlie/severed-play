@@ -8,7 +8,20 @@ import { arenaShape } from './shapes.js';
 import { makeRoom } from './rooms.js';
 import { buildArena, arenaKind } from './arenas.js';
 import { biomeIndex, hash } from './terrainNoise.js';
-import { world, SG, ringB, home, PLAZA, resetHooks, SIZE } from './worldPhysics.js';
+import {
+  world,
+  SG,
+  ringB,
+  home,
+  PLAZA,
+  resetHooks,
+  SIZE,
+  solidDisc,
+  dropSolid,
+} from './worldPhysics.js';
+import { WILD } from './arenas/index.js';
+import { icePatch, clearIce, iceOn } from './ice.js';
+import { shatter } from './debris.js';
 import { reflow, open, steps, mask, centreNav, N, oz, ox, cz_, cx_, raster } from './nav.js';
 import {
   ringM,
@@ -30,7 +43,17 @@ import {
   trunkG,
   mT,
 } from './sceneryKit.js';
-import { NEUTRAL, EB, areaName, pickArea, AREAS, retint, REGIONS, setPlace } from './regions.js';
+import {
+  NEUTRAL,
+  EB,
+  areaName,
+  pickArea,
+  AREAS,
+  retint,
+  REGIONS,
+  setPlace,
+  place_,
+} from './regions.js';
 import { dressRoom } from './stageDressing.js';
 import { chunks, drop, FAM, PLAIN, forced, stream, key } from './chunks.js';
 import { SPK, lamps, apply, mixT } from './daylight.js';
@@ -62,9 +85,12 @@ let ROOM = null,
   lastSp = [];
 export const room = () => ROOM,
   spikeState = () => SPK; // SPK: spikes 0 down, 1 rattling (about to rise), 2 up
-export const groundAt = (x, z) => (ROOM ? ROOM.ground(x, z) : 0),
-  pitAt = (x, z, m = 0) => !!ROOM?.pit(x, z, m),
-  hazAt = (x, z) => (ROOM ? ROOM.haz(x, z) : null);
+// G.stage: an open stage (src/stage/), which answers for the ground in place of a room
+export const stepAt = (x, z) => (G.stage ? G.stage.ground(x, z) : ROOM ? ROOM.step(x, z) : 0); // ramps as the steps they are drawn as, for feet
+export const groundAt = (x, z) => (G.stage ? G.stage.ground(x, z) : ROOM ? ROOM.ground(x, z) : 0),
+  pitAt = (x, z, m = 0) => (G.stage ? !G.stage.land(x, z) : !!ROOM?.pit(x, z, m)),
+  hazAt = (x, z) => (ROOM ? ROOM.haz(x, z) : ARS?.mud?.(x, z) ? 'bog' : null),
+  iceAt = (x, z) => !!ARS?.ice?.(x, z) || icePatch(x, z); // underfoot, where feet slide
 export const flat = (x, z) => !ROOM || (ROOM.code(x, z) === 1 && !ROOM.pit(x, z, 1)); // plain floor at ground level: no ledge, ramp, chasm, hazard or obstacle block
 // a spawn block along the walls of the chamber, at least min from `from`, reachable, and not one of the last two used
 export function roomSpawn(from, min = 11) {
@@ -90,11 +116,26 @@ let ARK = '',
   HI = 0,
   HJ = 0;
 const killArena = () => {
+  for (const s of ARS?.up || []) dropSolid(s.e);
   ARS?.dispose();
+  clearIce();
   ARS = null;
 }; // ARK: which boss arena the plaza is dressed as ('' = the generic plaza); ARS: its set dressing
+// the boss arena standing now, with what in it can be run into (up) and its loose pieces
+export const arenaNow = () => ARS;
+/** a loose piece goes to bits: the cart Zhu Bajie ran into */
+export function dropLoose(s) {
+  const i = ARS?.up.indexOf(s) ?? -1;
+  if (i < 0) return;
+  ARS.up.splice(i, 1);
+  dropSolid(s.e);
+  raster();
+  const m = ARS.loose[s.id];
+  if (m) m.visible = false;
+  shatter(s.x, 0.4, s.z, '#7c5d40', 18, 0.7, null, 6, 1.4);
+}
 export function arena(on) {
-  ringM.visible = on && !!bound;
+  ringM.visible = on && !!bound && !WILD[ARK]; // a natural arena is held in by its own banks, not a ring of light
   if (!on) {
     killArena();
     ARK = '';
@@ -179,7 +220,7 @@ function setBound(s) {
   if (s.arena) {
     ringM.geometry.dispose();
     ringM.geometry = rimGeo(s);
-    ringM.visible = true;
+    ringM.visible = !WILD[s.kind];
   }
   buildEdge(s);
   placeLamps();
@@ -188,8 +229,9 @@ function buildEdge(s) {
   const g = (edgeG = new THREE.Group()),
     c = { g },
     bi = biomeIndex(s.ox || 0, s.oz || 0),
-    B = EB[bi],
-    W = EDGE[areaName()] || { trees: 3, cliff: 2 },
+    X = WILD[s.kind], // a natural arena may say what grows behind it
+    B = X?.leaf ? { ...EB[bi], leaf: X.leaf } : EB[bi],
+    W = X?.edge || EDGE[areaName()] || { trees: 3, cliff: 2 },
     it = {},
     lv = [],
     tk = [],
@@ -242,7 +284,10 @@ function buildEdge(s) {
       return true;
     };
   const fw = Object.fromEntries(
-    Object.entries(FAM).map(([k, v]) => [k, Math.max(0.01, v[1][bi] * (AR.tf?.[k] ?? 1))]),
+    Object.entries(FAM).map(([k, v]) => [
+      k,
+      Math.max(0.01, v[1][bi] * ((X?.tf || AR.tf)?.[k] ?? 1)),
+    ]),
   );
   const tree = (x, z, sc) => {
     if (!ok(x, z)) return;
@@ -646,6 +691,12 @@ function placeLamps() {
       k = B ? Math.max(B.ray(a) - (bound.arena ? 2.6 : 3.6), 4) : PLAZA - 1.3;
     l.x = home.x + Math.sin(a) * k;
     l.z = home.z + Math.cos(a) * k;
+    const own = bound?.arena && WILD[bound.kind]?.lamps?.[i];
+    l.m.visible = l.f.visible = !own; // there the arena has its own fires
+    if (own) {
+      l.x = home.x + own[0];
+      l.z = home.z + own[1];
+    }
     if (ROOM && bound === ROOM.shape) {
       const c = ROOM.spawns
         .filter((q) => !q.door && !used.includes(q) && !ROOM.CORE[ROOM.cell(q.x, q.z)])
@@ -715,6 +766,7 @@ export function makeArena(p) {
   const i = Math.round(p.x / SIZE),
     j = Math.round(p.z / SIZE);
   killArena();
+  iceOn(paint);
   ARK = arenaKind(G);
   for (const k of [...chunks.keys()]) drop(k);
   forced.clear();
@@ -726,7 +778,16 @@ export function makeArena(p) {
   setBound(sh ? sh.move(i * SIZE, j * SIZE) : null);
   stream(home, 0, 0, true);
   raster();
+  if (WILD[ARK]?.fall) place_.fall = WILD[ARK].fall; // what the wind carries
   ARS = ARK ? buildArena(ARK, home, { scene, paint, ink, baked, puff, inked, shape: bound }) : null;
+  if (ARS?.solids.length) {
+    ARS.up = ARS.solids.map((s) => {
+      const q = { ...s, x: home.x + s.x, z: home.z + s.z };
+      q.e = solidDisc(q.x, q.z, q.r, 3);
+      return q;
+    });
+    raster();
+  } else if (ARS) ARS.up = [];
   return home;
 }
 

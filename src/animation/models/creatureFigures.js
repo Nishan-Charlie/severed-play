@@ -1,5 +1,6 @@
 // The Big Slime of the Mire and the Gallows wraith, and the smooth re-cut of the knight, witch and wraith bodies.
 import { THREE, toon, ink, mesh, scene, RB, rnd, TAU, rim } from '../../core/core.js';
+import { skin } from '../../surface/skin.js';
 import { hw, l, s, H, face, k, c, lock, arm, HI } from './kit.js';
 import { DEF, STANCE, JOINTED, figure } from './figure.js';
 
@@ -59,7 +60,7 @@ export function slimeFigure(scale = 1) {
     m = rim(
       toon(0xffffff, { vertexColors: true, transparent: true, opacity: 0.64, depthWrite: false }),
     ),
-    wm = rim(toon(0xffffff, { vertexColors: true })),
+    wm = skin(rim(toon(0xffffff, { vertexColors: true })), 'figure'),
     sh = mesh(S.shell, m, 0, 0, 0, b),
     core = mesh(S.core, wm, 0, 0, 0, b),
     eyes = mesh(S.eyes, wm, 0, 0, 0, b);

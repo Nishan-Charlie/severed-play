@@ -61,8 +61,13 @@ export function capsule(x, z, r, h, g, f) {
       .setCcdEnabled(true),
   );
   const col = world.createCollider(
+    // the hero's friction is 0 against everything (Min, not Rapier's default Average): averaged with a ledge's 0.6 he used
+    // to stick to the face of a block he jumped at while pressing into it, hanging half a metre up
     RAPIER.ColliderDesc.capsule(h, r)
       .setFriction(0)
+      .setFrictionCombineRule(
+        g === G_P ? RAPIER.CoefficientCombineRule.Min : RAPIER.CoefficientCombineRule.Average,
+      )
       .setDensity(g === G_P ? 1.2 : 2)
       .setCollisionGroups(grp(g, f)),
     body,

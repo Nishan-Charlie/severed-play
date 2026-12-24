@@ -19,7 +19,7 @@ import {
   cam,
   $,
 } from '../core/core.js';
-import { G, P, L, gainAura, keys } from '../core/state.js';
+import { G, P, gainAura, keys } from '../core/state.js';
 import {
   bounds,
   room,
@@ -52,7 +52,7 @@ export const REWARDS = {
   weapon: { name: 'Weapon', say: 'A weapon falls', icon: 'slash', color: '#ffd27a', w: 1.4 },
   heart: { name: 'Vigour', say: '15 more health', icon: 'heart', color: '#ff6a74', w: 1.4 },
   flask: { name: 'Flask', say: 'One more flask', icon: 'flask', color: '#9fe07a', w: 1.4 },
-  insight: { name: 'Insight', say: 'A rush of Aura', icon: 'star', color: '#d9b8ff', w: 1.4 },
+  insight: { name: 'Insight', say: 'A rush of XP', icon: 'star', color: '#d9b8ff', w: 1.4 },
 };
 export const area = (r) => loopOf(r) + 1,
   chamber = (r) => ((r - 1) % 5) + 1;

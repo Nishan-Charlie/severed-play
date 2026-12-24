@@ -1,17 +1,6 @@
-import {
-  THREE,
-  scene,
-  V,
-  TAU,
-  rnd,
-  clamp,
-  pickOne,
-  calm,
-  TEAL,
-  RED,
-  mesh,
-  box,
-} from '../core/core.js';
+import { THREE, scene, TAU, rnd, TEAL, box } from '../core/core.js';
+import { ARC_FS, LOOK } from './slashLooks.js';
+import { lift } from '../core/state.js';
 /* ───────── particles: glowing points and velocity-stretched sparks ───────── */
 const NP = 2600,
   NS = 1100;
@@ -91,6 +80,7 @@ function puff(
     cone = 0.3,
   } = {},
 ) {
+  y = lift(x, y, z);
   tc.set(color);
   ppActive = NP;
   for (let k = 0; k < n; k++) {
@@ -120,6 +110,7 @@ function sparks(
   color,
   { spd = 9, dir = null, cone = 1, up = 0.5, life = 0.45, power = 3 } = {},
 ) {
+  y = lift(x, y, z);
   tc.set(color);
   spActive = NS;
   for (let k = 0; k < n; k++) {
@@ -252,10 +243,10 @@ function telegraph(s, x, z, yaw) {
       },
       vertexShader: VS,
       fragmentShader:
-        'varying vec3 v;uniform float p,r,w,g;void main(){float d=w>0.?v.z/r:length(v.xz)/r;float e=w>0.?max(smoothstep(.86,1.,abs(v.x)/w),smoothstep(.97,1.,d)):smoothstep(.95,.98,d);float f=step(d,p);float hot=step(.88,p);vec3 c=mix(vec3(.95,.12,.04),vec3(1.2,.5,.15),hot);if(g>.5){c=mix(vec3(1.,.72,.08),vec3(1.4,1.15,.45),hot);c=mix(c,vec3(1.5,1.4,.9),step(.5,sin(p*70.))*.55);}gl_FragColor=vec4(c,.2+f*.34+e*.5+hot*.1);}',
+        'varying vec3 v;uniform float p,r,w,g;void main(){float d=w>0.?v.z/r:length(v.xz)/r;float e=w>0.?max(smoothstep(.86,1.,abs(v.x)/w),smoothstep(.97,1.,d)):smoothstep(.95,.98,d);float f=step(d,p);float hot=step(.88,p);vec3 c=mix(vec3(.95,.12,.04),vec3(1.2,.5,.15),hot);if(g>.5){c=mix(vec3(1.,.72,.08),vec3(1.4,1.15,.45),hot);c=mix(c,vec3(1.5,1.4,.9),step(.5,sin(p*70.))*.55);}if(g>1.5){c=mix(vec3(.1,.42,1.),vec3(.6,1.,1.5),hot);c=mix(c,vec3(.75,.95,1.5),step(.72,fract(v.z*1.4-abs(v.x)*1.6-p*3.))*.7);}gl_FragColor=vec4(c,.2+f*.34+e*.5+hot*.1);}',
     }),
   );
-  m.position.set(x, 0.045 + Math.random() * 0.02, z);
+  m.position.set(x, lift(x, 0.045 + Math.random() * 0.02, z), z);
   m.rotation.y = yaw;
   m.renderOrder = 2;
   scene.add(m);
@@ -276,7 +267,7 @@ function arcFx(
   r,
   a,
   color,
-  { flip = 1, tilt = 0, life = 0.24, power = 2.6, follow = null } = {},
+  { flip = 1, tilt = 0, life = 0.24, power = 2.6, follow = null, look = 'crescent' } = {},
 ) {
   const c = new THREE.Color(color);
   const m = new THREE.Mesh(
@@ -292,13 +283,13 @@ function arcFx(
         f: { value: flip },
         c: { value: c },
         k: { value: power },
+        s: { value: LOOK[look] ?? 0 },
       },
       vertexShader: VS,
-      fragmentShader:
-        'varying vec3 v;uniform float p,r,a,f,k;uniform vec3 c;void main(){float u=atan(v.x,v.z)/a*f+.5;float d=length(v.xz)/r;float h=min(1.,p*2.6);float q=clamp((h-u)/.85,0.,1.);if(u>h)discard;float th=.42*sin(min(1.,q*1.15+.04)*3.1416)*(1.-p*.75);float e=.97-d;if(e<0.||e>th)discard;vec3 o=e<th*.5?vec3(1.,1.,.96):c;gl_FragColor=vec4(o*1.05,(1.-p*p)*.95);}',
+      fragmentShader: ARC_FS,
     }),
   );
-  m.position.set(x, y, z);
+  m.position.set(x, lift(x, y, z), z);
   m.rotation.set(0, yaw, tilt, 'YXZ');
   scene.add(m);
   fx.push({
@@ -312,6 +303,51 @@ function arcFx(
         m.position.x = follow.x;
         m.position.z = follow.z;
       }
+    },
+  });
+}
+// A straight shape from the arcs' own shader (so nothing new compiles), centred on x, z and lying flat, which the camera
+// never sees edge-on. A thrust takes its weapon's look; dash is the wide ink streak. cutFx stays the thin spark of a line.
+const unitPlane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+function lanceFx(
+  x,
+  y,
+  z,
+  yaw,
+  len,
+  color,
+  { width = 1, tilt = 0, life = 0.26, look = 'crescent', dash = false } = {},
+) {
+  const m = new THREE.Mesh(
+    unitPlane,
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: 2,
+      uniforms: {
+        p: { value: 0 },
+        r: { value: len },
+        a: { value: 1 },
+        f: { value: 1 },
+        c: { value: new THREE.Color(color) },
+        k: { value: 1 },
+        s: { value: dash ? 20 : 10 + (LOOK[look] ?? 0) },
+      },
+      vertexShader: VS,
+      fragmentShader: ARC_FS,
+    }),
+  );
+  m.userData.sharedGeo = true;
+  m.position.set(x, y, z);
+  m.rotation.set(0, yaw, tilt, 'YXZ');
+  m.scale.set(width, 1, len);
+  scene.add(m);
+  fx.push({
+    m,
+    t: 0,
+    life,
+    u(p) {
+      m.material.uniforms.p.value = p;
     },
   });
 }
@@ -337,7 +373,7 @@ function cutFx(
     }),
   );
   m.userData.sharedGeo = true;
-  m.position.set(x, y, z);
+  m.position.set(x, lift(x, y, z), z);
   m.rotation.set(pitch, yaw, 0, 'YXZ');
   m.visible = false;
   scene.add(m);
@@ -364,7 +400,7 @@ function ringFx(x, z, r, color, life = 0.5, power = 2) {
     }),
   );
   m.userData.sharedGeo = true;
-  m.position.set(x, 0.1, z);
+  m.position.set(x, lift(x, 0.1, z), z);
   scene.add(m);
   fx.push({
     m,
@@ -377,6 +413,8 @@ function ringFx(x, z, r, color, life = 0.5, power = 2) {
     },
   });
 }
+// Effects drawn by other modules (animation/projectiles): stepped with these, and warm() returns how to undo itself
+export const layers = [];
 /* Keep one material of each effect alive for the whole session. Otherwise, whenever the last telegraph or slash of a kind fades,
    its shader is thrown away and rebuilt for the next one, which made fights stutter. */
 export function warm(render) {
@@ -390,13 +428,16 @@ export function warm(render) {
     m.visible = true;
     m.frustumCulled = false;
   }
+  const undo = layers.map((l) => l.warm());
   render();
+  for (const f of undo) f();
   for (const m of keep) {
     m.removeFromParent();
     m.geometry.dispose();
   }
 } // drawn through the real pipeline, so the shaders match the ones used in play
 function stepFx(dt) {
+  for (const l of layers) l.step(dt);
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i];
     f.t += dt;
@@ -701,6 +742,7 @@ export {
   kill,
   arcFx,
   cutFx,
+  lanceFx,
   ringFx,
   stepFx,
   slivers,

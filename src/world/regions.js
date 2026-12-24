@@ -36,7 +36,7 @@ const BIOMES = [
 ];
 /* Areas: each region is cut into three places that differ in colour, scenery, fog and light; one is chosen per chamber, never the same twice running.
    g/p/gr/lf tint ground, trail, grass and leaves as [colour, strength]. tree/grass scale density, tf scales tree families (see FAM), gh is grass height, w scales each kind of square (see PLACES),
-   orch adds orchard squares, puddle is the share of ground cells with water, fog is [colour, strength, near, far], hemi/sun are [tint, brightness], lamp scales fire and lantern light, ember is embers per second. */
+   orch adds orchard squares, puddle is rain puddles per 100 m² of open floor (laid where water gathers by world/groundLayout.js), fog is [colour, strength, near, far], hemi/sun are [tint, brightness], lamp scales fire and lantern light, ember is embers per second. */
 const AREAS = [
   [
     {

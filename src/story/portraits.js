@@ -237,8 +237,6 @@ ${rimL('#ff6a5a', 'M262 98 C324 108 352 160 338 208', 5)}${rimL('#ff6a5a', 'M336
 
 /* ── the four good streamers: Mo, Patty, Grandma Glitch, Dex ── */
 Object.assign(NPC_COLOR, { mo: '#f2a98a', patty: '#6f8cff', gran: '#c9a6ff', dex: '#4fe0b0' });
-const lid = (x, y, w = 26) =>
-  `<path d="M${x - w / 2} ${y} Q${x} ${y - 14} ${x + w / 2} ${y}" fill="none" stroke-width="6"/>`;
 Object.assign(PORTRAIT, {
   mo: svg(
     'mo',
@@ -321,7 +319,7 @@ Object.assign(PORTRAIT, {
     '#ff5ec4',
     `
 <path d="${BODY}" fill="#e03a8a"/><path d="M30 520 C40 410 100 370 170 360 C160 420 140 480 130 520Z" fill="#b82a70" stroke="none"/>
-<path d="M150 360 C190 410 290 410 330 362 L338 396 C292 440 186 440 144 396Z" fill="#2b2233"/><text x="232" y="486" font-family="Impact,Arial Black,sans-serif" font-size="46" fill="#fff" stroke="none" text-anchor="middle">REACT</text>
+<path d="M150 360 C190 410 290 410 330 362 L338 396 C292 440 186 440 144 396Z" fill="#2b2233"/><text x="232" y="486" font-family="Grenze,Georgia,serif" font-weight="800" font-size="46" fill="#fff" stroke="none" text-anchor="middle">REACT</text>
 ${NECK}${HEAD('#f2c29a')}
 <path d="M150 232 C130 150 170 96 236 92 C300 88 340 130 334 210 L318 176 L306 206 L292 168 L274 200 L262 160 L244 196 L232 156 L212 192 L198 160 L184 200 L170 172Z" fill="#7aff6a"/>
 <path d="M150 214 C140 120 330 100 336 214" fill="none" stroke="#2b2233" stroke-width="16"/><rect x="132" y="206" width="44" height="70" rx="18" fill="#2b2233"/><rect x="318" y="200" width="40" height="66" rx="16" fill="#2b2233"/><circle cx="154" cy="240" r="10" fill="#22e6ff" stroke="none"/>
@@ -330,8 +328,8 @@ ${eyeW(236, 234, 24, 30, 4)}${eyeW(296, 232, 21, 27, 4)}
 <path d="M208 192 L252 182 M278 180 L320 190" fill="none" stroke="#3a8a2a" stroke-width="8"/>
 <ellipse cx="266" cy="292" rx="22" ry="27" fill="#7a2f3a" stroke-width="6"/><ellipse cx="266" cy="302" rx="11" ry="9" fill="#ff8a9a" stroke="none"/>
 <circle cx="214" cy="272" r="12" fill="#ff7ab0" stroke="none" opacity=".5"/>
-<path d="M60 90 h70 v40 h-50 l-14 14 v-14 h-6z" fill="#fff" stroke-width="5"/><text x="95" y="118" font-family="Arial Black,sans-serif" font-size="20" fill="#e03a8a" stroke="none" text-anchor="middle">OMG</text>
-<circle cx="48" cy="160" r="9" fill="#ff3a3a" stroke="none"/><text x="64" y="167" font-family="Arial Black,sans-serif" font-size="18" fill="#ff3a3a" stroke="none">LIVE</text>
+<path d="M60 90 h70 v40 h-50 l-14 14 v-14 h-6z" fill="#fff" stroke-width="5"/><text x="95" y="118" font-family="Grenze,Georgia,serif" font-weight="800" font-size="20" fill="#e03a8a" stroke="none" text-anchor="middle">OMG</text>
+<circle cx="48" cy="160" r="9" fill="#ff3a3a" stroke="none"/><text x="64" y="167" font-family="Grenze,Georgia,serif" font-weight="800" font-size="18" fill="#ff3a3a" stroke="none">LIVE</text>
 ${rimL('#ff5ec4', 'M236 92 C300 88 340 130 334 210')}${rimL('#ff5ec4', 'M392 520 C390 450 365 395 340 372', 4)}`,
   ),
   idol: svg(

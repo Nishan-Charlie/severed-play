@@ -1,25 +1,23 @@
-// Timed chests: they fall somewhere on the map, stay for a while, and must be broken open
-import { THREE, scene, V, rnd, pickOne, dist, inked, mesh, toon } from '../core/core.js';
-import { puff, sparks, ringFx, sfx, cutFx } from '../effects/fx.js';
-import { G, P, L, S, has, stat, shake, hitstop, gainAura } from '../core/state.js';
-import {
-  spotNear,
-  props,
-  world,
-  G_S,
-  G_D,
-  grp,
-  baked,
-  paint,
-  shatter,
-  steps,
-} from '../world/world.js';
+// Timed chests: they fall somewhere on the map, stay for a while, and are opened by holding the talk button (A, or T)
+import { THREE, scene, rnd, pickOne, dist, inked } from '../core/core.js';
+import { puff, sparks, ringFx, sfx, tone } from '../effects/fx.js';
+import { G, P, has, shake, hitstop, gainAura } from '../core/state.js';
+import { spotNear, props, world, G_S, grp, baked, paint, shatter } from '../world/world.js';
 import RAPIER from 'rapier';
 import { num, banner } from '../ui/ui.js';
 import { heal } from '../combat/combat.js';
 import { makeWeapon } from '../player/weapons.js';
 import { roll } from './gamble.js';
+import { buildChest, hasChests } from './chestModels.js';
 import { all, take } from '../player/upgrades.js';
+import { glyph } from '../ui/gamepad.js';
+// the prompt and the held button come from paths.js, which imports this file: loaded late, so the start-up order stays as it was
+let ask = () => {},
+  held = () => false;
+import('./paths.js').then((m) => {
+  ask = m.ask;
+  held = m.holding;
+});
 const beam = new THREE.Mesh(
   new THREE.CylinderGeometry(0.55, 0.75, 16, 18, 1, true),
   new THREE.ShaderMaterial({
@@ -40,7 +38,10 @@ scene.add(beam); // drawn once, unseen, at start-up so its shader is ready befor
 export const holding = () => !!chest || drops.length > 0; // the wave waits for the chest and everything it dropped: nothing is lost to a timer
 export let chest = null;
 const drops = [];
-const HITS = 2;
+// held for LOCK seconds within REACH metres, as a gate or a material chest: the bar under the prompt fills, letting go drains it
+const LOCK = 1,
+  REACH = 2.2;
+export const nearChest = () => !!chest && P.st !== 'dead' && dist(chest, P.pos) < REACH;
 export function clearLoot() {
   if (chest) {
     const c = chest;
@@ -57,8 +58,9 @@ export function dropChest(time = 45) {
   if (chest) return;
   const q = spotNear(P.pos, 10, 20),
     m = new THREE.Group();
-  const b = inked(baked('chest'), paint, 0, 0, 0, m);
-  m.scale.setScalar(1.25);
+  const c = hasChests && buildChest(0, paint);
+  if (c) m.add(c.g);
+  else inked(baked('chest'), paint, 0, 0, 0, m).scale.setScalar(1.25);
   m.position.set(q.x, 0, q.z);
   scene.add(m);
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(q.x, 0.46, q.z));
@@ -72,8 +74,10 @@ export function dropChest(time = 45) {
     z: q.z,
     r: 0.75,
     m,
+    lid: c && c.lid,
     body,
-    hits: HITS,
+    lock: 0,
+    clink: 0,
     t: time,
     max: time,
     cd: 0,
@@ -84,19 +88,35 @@ export function dropChest(time = 45) {
   beam.visible = true;
   ringFx(q.x, q.z, 4, 0xffdf8a, 0.7);
   sfx.pick();
-  banner('A chest has fallen', 'Break it open before the light goes out', 2.2);
+  banner('A chest has fallen', 'Hold to open it before the light goes out', 2.2);
 }
+// a blow only rattles it: the lid stays shut until the button is held
 function strike() {
   const c = chest;
   if (!c || c.cd > 0) return;
-  c.cd = 0.13;
-  c.hits--;
+  c.cd = 0.6;
   sfx.break();
-  shake(0.1);
   c.m.rotation.z = rnd(-0.12, 0.12);
-  sparks(8, c.x, 0.8, c.z, 0xffd76a, { spd: 8 });
-  num(c.x, 1.9, c.z, c.hits > 0 ? c.hits : 'Open', '#ffe08a', c.hits > 0 ? 20 : 28);
-  if (c.hits <= 0) open();
+  sparks(6, c.x, 0.8, c.z, 0xffd76a, { spd: 6 });
+  num(c.x, 1.9, c.z, 'Hold to open', '#ffe08a', 18);
+}
+function pickLock(c, dt) {
+  if (held()) {
+    c.lock += dt;
+    if ((c.clink -= dt) <= 0) {
+      c.clink = 0.22;
+      tone(0.12, 900 + c.lock * 700, 1300 + c.lock * 900, 0.05, 'square');
+      sparks(3, c.x, 0.8, c.z, 0xffe08a, { spd: 3 });
+    }
+    const k = 0.05 + 0.08 * (c.lock / LOCK);
+    c.m.rotation.set(rnd(-k, k), 0, rnd(-k, k));
+    if (c.lid) c.lid.rotation.x = -Math.abs(Math.sin(c.lock * 26)) * k * 2.4; // it strains at the lock
+  } else {
+    c.lock = Math.max(0, c.lock - dt * 3);
+    if (c.lid) c.lid.rotation.x *= Math.exp(-14 * dt);
+  }
+  ask('w', `${glyph('talk')} <span>Hold to open</span>`, Math.min(1, c.lock / LOCK));
+  if (c.lock >= LOCK) open();
 }
 function open() {
   const { x, z } = chest;
@@ -134,7 +154,7 @@ export function spill(x, z, luck = 0, sure) {
     return item(x, z, 0x8ff0dc, () => {
       gainAura(30);
       sfx.pick();
-      num(P.pos.x, 2.9, P.pos.z, '+30 Aura', '#8ff0dc', 26);
+      num(P.pos.x, 2.9, P.pos.z, '+30 XP', '#8ff0dc', 26);
     });
   item(x, z, 0x8fe07a, () => {
     if (!has('hunger')) P.flask++;
@@ -153,7 +173,6 @@ function item(x, z, color, f) {
   scene.add(m);
   drops.push({ m, f, t: 0, color });
 }
-let modelOf = null;
 export const onWeapon = { ask: null, mesh: null };
 export function weaponDrop(x, z, w) {
   const m = onWeapon.mesh(w);
@@ -173,7 +192,12 @@ export function stepLoot(dt) {
       }
     } else c.t -= dt; // once the wave is over it stays put, then opens itself so its prize comes to you
     c.cd -= dt;
+    c.m.rotation.x *= Math.exp(-10 * dt);
     c.m.rotation.z *= Math.exp(-10 * dt);
+    if (nearChest() && !G.busy) {
+      pickLock(c, dt);
+      if (!chest) return;
+    } else c.lock = 0;
     beam.material.uniforms.t.value = G.t;
     const last = c.t < 8;
     beam.material.uniforms.a.value = last ? 0.4 + 0.6 * Math.abs(Math.sin(c.t * 4)) : 1;

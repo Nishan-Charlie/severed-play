@@ -73,6 +73,15 @@ kbd.gl.kbm img {
   height: 34px;
   width: 34px;
 }
+.wc .mv kbd.gl {
+  vertical-align: middle;
+}
+.wc .mv kbd.gl img {
+  height: 24px;
+  width: 24px;
+  min-height: 0;
+  min-width: 0;
+}
 #cards .kb kbd.gl img,
 .act .kb kbd.gl img {
   height: 32px;

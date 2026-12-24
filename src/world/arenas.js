@@ -3,8 +3,9 @@
 // KayKit CC0 models (tools/bake_props.py, list ARENA) come in through env.inst; the rest is built here from boxes, cylinders and tori.
 import { THREE, V, TAU, rnd, pickOne, weld, toon, seeThrough } from '../core/core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-const PL = 14.5,
-  S = 16,
+import { WILD } from './arenas/index.js';
+import { bossOf } from '../enemies/bosses/pool.js';
+const S = 16,
   K = 256,
   sn = Math.sin,
   cs = Math.cos,
@@ -12,12 +13,12 @@ const PL = 14.5,
   MM = new THREE.Matrix4(),
   QQ = new THREE.Quaternion(),
   VV = V();
-// which arena a wave gets: Reactor Rex (G.sub), the Golden Idol first, then the knight and the witch take turns
+// which arena a wave gets: Reactor Rex's (G.sub), or the one belonging to the wave's boss (enemies/bosses/pool.js)
 export function arenaKind(G) {
+  if (G.duel) return 'knight';
   if (G.sub) return 'rex';
   if (!G.boss) return '';
-  const n = G.round / 5 - 1;
-  return n < 1 ? 'idol' : ['knight', 'witch'][(n >= 3 ? n : n - 1) % 2];
+  return bossOf(G).arena;
 }
 /* ───────── floors, painted onto the 512px ground canvas (16 px per metre, plaza centre at 256,256) ───────── */
 const circ = (g, r, f) => {
@@ -50,7 +51,8 @@ export function floorArt(kind, g, sh) {
   g.save();
   sh.offset(0.2).trace(g, px, pz);
   g.clip(); // all of the art stays on the floor, which may reach into the next ground squares
-  if (kind === 'rex') {
+  if (WILD[kind]) WILD[kind].floor(g, sh, K, S);
+  else if (kind === 'rex') {
     g.fillStyle = '#1d1a3a';
     BIG();
     for (let a = -14; a < 14; a++)
@@ -349,7 +351,8 @@ const ring = (n, r, o, f) => {
 };
 const facing = (a) => a + Math.PI; // yaw that turns a piece standing at angle a to look at the centre
 export function buildArena(kind, home, env) {
-  if (!A[kind]) return null;
+  const W = WILD[kind];
+  if (!A[kind] && !W) return null;
   const grp = new THREE.Group();
   grp.position.set(home.x, 0, home.z);
   env.scene.add(grp);
@@ -396,7 +399,25 @@ export function buildArena(kind, home, env) {
       const o = sh.offset(d);
       o.walk(0, o.per / n, f);
     },
-    c = { sol, pl, glo, inst, tint, mesh, ticks, glowM, puff, grp, ring, home, env, sh, rim, rimN };
+    c = {
+      sol,
+      pl,
+      glo,
+      inst,
+      tint,
+      mesh,
+      ticks,
+      glowM,
+      puff,
+      grp,
+      ring,
+      home,
+      env,
+      sh,
+      rim,
+      rimN,
+      own,
+    };
   {
     const sk = { rex: ['#17132b', 8], witch: ['#1b261d', 8], idol: ['#cdbf9c', 8] }[kind];
     if (sk) {
@@ -411,7 +432,53 @@ export function buildArena(kind, home, env) {
       grp.add(m);
     }
   }
-  A[kind](c);
+  let set = null;
+  const loose = {}; // things that stand alone, so they can break or shake
+  if (W) {
+    Object.assign(c, {
+      put: (g, x, y, z, yaw = 0, s = 1) => g && solid.push(xf(g.clone(), x, y, z, yaw, s)),
+      thin: (g, x, y, z, yaw = 0, s = 1) => g && plain.push(xf(g.clone(), x, y, z, yaw, s)), // reeds and rice: no ink, it would swallow them
+      ground(g) {
+        own.push(g);
+        const m = new THREE.Mesh(g, paint);
+        m.receiveShadow = true;
+        grp.add(m);
+      },
+      // a strip of still water: pairs of points along it
+      water(v, hex) {
+        const g = new THREE.BufferGeometry(),
+          n = v.length / 3,
+          C = new THREE.Color(hex),
+          ix = [];
+        for (let i = 0; i + 3 < n; i += 2) ix.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
+        g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+        g.setAttribute(
+          'normal',
+          new THREE.Float32BufferAttribute(
+            v.map((_, i) => (i % 3 === 1 ? 1 : 0)),
+            3,
+          ),
+        );
+        g.setAttribute(
+          'color',
+          new THREE.Float32BufferAttribute(
+            v.map((_, i) => [C.r, C.g, C.b][i % 3]),
+            3,
+          ),
+        );
+        g.setIndex(ix);
+        c.ground(g);
+      },
+      single(id, g, x, z, yaw = 0, s = 1) {
+        if (!g) return;
+        const q = xf(g.clone(), 0, 0, 0, yaw, s);
+        own.push(q);
+        loose[id] = env.inked(q, paint, x, 0, z, grp, ink);
+        loose[id].castShadow = true;
+      },
+    });
+    set = W.build(c);
+  } else A[kind](c);
   if (solid.length) {
     const g = mergeGeometries(solid);
     own.push(g);
@@ -433,6 +500,11 @@ export function buildArena(kind, home, env) {
     grp.add(m);
   }
   return {
+    solids: W?.solids || [],
+    set,
+    mud: (x, z) => !!W?.mud?.(x - home.x, z - home.z),
+    ice: (x, z) => !!W?.ice?.(x - home.x, z - home.z),
+    loose,
     tick(t, dt) {
       for (const f of ticks) f(t, dt);
     },

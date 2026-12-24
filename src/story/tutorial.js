@@ -105,8 +105,8 @@ const CARDS = [
   {
     id: 'rest',
     a: [],
-    t: 'Spend Aura at the rest',
-    tip: 'Between chambers, Aura buys stats. Money is a social construct. Spend it.',
+    t: 'Rest between chambers',
+    tip: 'A full XP bar is a level, and each level raises one stat at the Mirror of Clout in the hub.',
     ok: (s) => s.rest,
     wait: (s) => s.between,
     t2: 25,

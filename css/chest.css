@@ -1,0 +1,348 @@
+/* The chest screen (src/run/gamble.js): your build on the left, the chest in the middle, stats on the right. --c is the tier's colour */
+#roll {
+  --c: #d9cdb8;
+  z-index: 40;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 18px;
+  color: var(--cream);
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--c) 24%, #0c0814d0),
+    #06040ae8 72%
+  );
+  transition: background 0.3s;
+}
+#roll h2,
+#roll h3,
+#roll h4 {
+  font-family: var(--show);
+}
+.cbox,
+.cside {
+  position: relative;
+  background: linear-gradient(#1c1729, #120e1b);
+  border: 3px solid #0b0812;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px #8d7f9e,
+    0 0 0 6px #0b0812,
+    0 16px 44px #000a;
+}
+/* corner studs */
+.cbox::before,
+.cside::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  pointer-events: none;
+  --s: radial-gradient(circle, #e9dcc4 0 3px, #6a5d7d 3.5px 6px, #0b0812 6.5px 8px, #0000 8.5px);
+  background:
+    var(--s) 0 0,
+    var(--s) 100% 0,
+    var(--s) 0 100%,
+    var(--s) 100% 100%;
+  background-size: 18px 18px;
+  background-repeat: no-repeat;
+}
+.cbox {
+  width: min(94vw, 540px);
+  height: min(94vh, 740px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  overflow: visible;
+  background: radial-gradient(
+    ellipse 75% 60% at 50% 56%,
+    color-mix(in srgb, var(--c) 34%, #14101f),
+    #14101f 100%
+  );
+  transition: background 0.3s;
+  animation: cdrop 0.32s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.cbox header {
+  position: relative;
+  z-index: 1;
+  min-height: 148px;
+  padding: 16px 20px 0;
+  margin-bottom: auto;
+  width: 100%;
+  text-shadow: 0 1px 6px #0b0812;
+}
+.shown header {
+  background: linear-gradient(#100c1af2 60%, #100c1a00);
+}
+#ctier {
+  color: var(--c);
+  font-size: 44px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 3px 0 #0b0812,
+    0 0 26px color-mix(in srgb, var(--c) 70%, #0000);
+}
+#ctier.pop {
+  animation: ctier 0.42s cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+.cname h3 {
+  font-size: 32px;
+  margin: 6px 0 4px;
+  text-shadow: 0 2px 0 #0b0812;
+}
+.cname h3 em {
+  font: 800 14px/1 var(--text);
+  vertical-align: middle;
+  color: #14101f;
+  background: var(--c);
+  border-radius: 4px;
+  padding: 3px 8px 4px;
+}
+.cname p {
+  font: 500 18px/1.3 var(--text);
+  color: #e6dbc8;
+}
+.cname .cx {
+  color: #9fe8dc;
+}
+.shown .cname > * {
+  animation: cup 0.35s ease-out backwards;
+}
+.shown .cname > :nth-child(2) {
+  animation-delay: 0.08s;
+}
+.shown .cname > :nth-child(n + 3) {
+  animation-delay: 0.16s;
+}
+#chestc {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: calc(100% - 150px);
+}
+.cflash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  border-radius: 3px;
+  background: radial-gradient(circle at 50% 58%, #fff, var(--c) 28%, #0000 66%);
+}
+.cflash.go {
+  animation: cflash 0.28s ease-out;
+}
+/* what this chest can hold: a bar for each tier, growing and shrinking as the chest climbs */
+.cladder {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0 18px;
+  list-style: none;
+}
+.cladder li {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--c);
+  font: 700 14px/1.2 var(--text);
+}
+.cladder u {
+  display: flex;
+  width: 100%;
+  height: 46px;
+  text-decoration: none;
+}
+.cladder i {
+  width: 100%;
+  height: 100%;
+  background: var(--c);
+  transform: scaleY(max(0.06, var(--v, 0)));
+  transform-origin: bottom;
+  transition: transform 0.35s cubic-bezier(0.2, 1.7, 0.4, 1);
+}
+.cladder small {
+  margin-top: 4px;
+  font: 700 17px/1.1 var(--text);
+  color: var(--cream);
+}
+.shown .cladder li:not(.now) {
+  opacity: 0.45;
+}
+.cname .cpass {
+  color: var(--c);
+  margin-top: 14px;
+}
+.cbox footer {
+  position: relative;
+  width: 100%;
+  min-height: 78px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px 14px;
+}
+.cbtn {
+  visibility: hidden;
+  min-width: 150px;
+  padding: 0 20px;
+  color: #fff;
+  border-radius: 5px;
+  background: #1f6fd0;
+  box-shadow:
+    inset 0 2px 0 #fff5,
+    inset 0 -4px 0 #0004,
+    0 0 0 2px #0b0812;
+}
+.cbtn.no {
+  background: #7c2530;
+}
+.cbtn:hover,
+.cbtn.pf {
+  filter: brightness(1.22);
+}
+.cbtn .kb {
+  margin-left: 6px;
+  opacity: 0.85;
+}
+.shown .cbtn {
+  visibility: visible;
+  animation: cup 0.3s 0.25s ease-out backwards;
+}
+#chint {
+  position: absolute;
+  color: #b3a8bd;
+  font: 500 16px/1 var(--text);
+}
+.cside {
+  width: 262px;
+  max-height: min(94vh, 720px);
+  padding: 14px 18px 18px;
+  overflow: hidden;
+}
+.cside::before {
+  display: none;
+}
+.cside h3 {
+  font-size: 26px;
+  margin: -14px -18px 10px;
+  padding: 10px 18px 11px;
+  background: #2a2240;
+  border-bottom: 2px solid #0b0812;
+}
+.cside h4 {
+  font-size: 20px;
+  font-weight: 400;
+  margin: 12px 0 7px;
+}
+.cside p {
+  font: 500 16px/1.3 var(--text);
+  color: #b3a8bd;
+}
+.cw,
+.ck {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* only on the chest screen: the found-weapon cards use .cs too */
+.cside .cs {
+  --c: #6a5d7d;
+  position: relative;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background: #0f0b18;
+  border: 2px solid var(--c);
+  border-radius: 5px;
+}
+.cside .cs :is(svg, img) {
+  width: 36px;
+  height: 36px;
+  fill: var(--cream);
+}
+.cw .cs {
+  width: 64px;
+  height: 64px;
+}
+.cw .cs :is(svg, img) {
+  width: 54px;
+  height: 54px;
+}
+.cside .cs.none {
+  border-style: dashed;
+}
+.cside .cs em {
+  position: absolute;
+  right: -4px;
+  bottom: -6px;
+  font: 800 13px/1 var(--text);
+  padding: 2px 5px;
+  background: #0b0812;
+  border-radius: 4px;
+}
+.cside dl {
+  margin: 0;
+  font: 500 18px/1.55 var(--text);
+}
+.cside dl div {
+  display: flex;
+  justify-content: space-between;
+  color: #cfc4d6;
+}
+.cside dd {
+  margin: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.cside .grow {
+  color: var(--c);
+  font-weight: 700;
+}
+@media (max-width: 1140px) {
+  .cside {
+    display: none;
+  }
+}
+@media (max-height: 620px) {
+  .cbox header {
+    min-height: 112px;
+    padding-top: 8px;
+  }
+  #ctier {
+    font-size: 32px;
+  }
+  .cname h3 {
+    font-size: 25px;
+  }
+}
+@keyframes cdrop {
+  from {
+    transform: translateY(-50px) scale(0.94);
+    opacity: 0;
+  }
+}
+@keyframes ctier {
+  from {
+    transform: scale(2.1);
+    filter: brightness(3);
+  }
+}
+@keyframes cup {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}
+@keyframes cflash {
+  from {
+    opacity: var(--k, 0.6);
+  }
+}

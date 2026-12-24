@@ -12,6 +12,15 @@
   font-style: italic;
   font-display: swap;
 }
+button,
+input,
+select,
+textarea,
+kbd,
+code,
+pre {
+  font-family: inherit;
+}
 :root {
   color-scheme: light;
   --paper: #f3e6c6;
@@ -187,108 +196,7 @@ button {
   margin-top: 22px;
 }
 
-/* title */
-#title {
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  padding: 4vh 0 4vh clamp(22px, 6vw, 96px);
-  background: radial-gradient(ellipse at 25% 50%, #1f1726cc 0%, #2b223366 48%, #2b223300 78%);
-}
-#logo {
-  width: min(500px, 84vw);
-  overflow: visible;
-  filter: drop-shadow(0 6px 14px #16101b88);
-}
-#logo text {
-  font: 158px var(--show);
-  fill: var(--cream);
-}
-#logo .cut {
-  fill: var(--gold);
-}
-#title nav {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  margin: 16px 0 0 10px;
-  padding-left: 4px;
-  border-left: 2px solid #d8a64055;
-}
-#title nav button {
-  color: var(--cream);
-  font: 400 31px/1.2 var(--show);
-  padding: 4px 12px 4px 40px;
-  position: relative;
-  text-shadow: 0 2px 8px #18111ecc;
-  transition:
-    transform 0.15s,
-    color 0.15s;
-}
-#title nav button[hidden] {
-  display: none;
-}
-#title nav button:hover,
-#title nav button:focus-visible {
-  color: #ffe9a8;
-  transform: translateX(4px);
-}
-#title nav button::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 24px;
-  height: 24px;
-  margin-top: -12px;
-  background: var(--red);
-  clip-path: polygon(
-    50% 0,
-    60% 24%,
-    75% 17%,
-    72% 39%,
-    93% 39%,
-    78% 54%,
-    89% 64%,
-    66% 69%,
-    54% 100%,
-    46% 100%,
-    34% 69%,
-    11% 64%,
-    22% 54%,
-    7% 39%,
-    28% 39%,
-    25% 17%,
-    40% 24%
-  );
-  transform: scale(0) rotate(-60deg);
-  transition: transform 0.2s;
-}
-#title nav button:hover::before,
-#title nav button:focus-visible::before {
-  transform: none;
-}
-#title nav button:disabled {
-  opacity: 0.75;
-}
-#title nav button:focus-visible {
-  outline: 0;
-}
-#best,
-#touch {
-  color: var(--cream);
-  margin: 18px 0 0 10px;
-  text-shadow: 0 1px 6px #2b2233;
-}
-#touch {
-  display: none;
-}
-@media (pointer: coarse) {
-  #touch {
-    display: block;
-  }
-}
+/* Title screen styling lives in css/title.css */
 #help,
 #end,
 #pause {
@@ -413,7 +321,8 @@ kbd.xY {
 #title nav .pf {
   outline: 0;
 }
-#title nav button.pf::before {
+#title nav button.pf::before,
+#title nav button.pf::after {
   transform: none;
 }
 #cards button.pf {
@@ -1316,6 +1225,105 @@ body.pad #c {
     0 1px 6px var(--ink),
     0 0 2px var(--ink);
 }
+#runstats {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 9px 14px 9px 18px;
+  border-radius: 3px;
+  background: linear-gradient(
+    110deg,
+    rgba(16, 10, 22, 0.25) 0%,
+    rgba(16, 10, 22, 0.84) 45%,
+    rgba(28, 10, 18, 0.88) 100%
+  );
+  border-right: 4px solid #ff3d52;
+  border-top: 1px solid rgba(255, 61, 82, 0.35);
+  border-bottom: 1px solid rgba(255, 212, 59, 0.35);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+#runstats > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 10px;
+  line-height: 1;
+}
+#runstats small {
+  font: 700 13px/1 var(--text);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 4px #000;
+}
+#runstats b {
+  font: 700 29px/1 var(--text);
+  font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 1.5px #12090e;
+  paint-order: stroke fill;
+  letter-spacing: 0.03em;
+}
+/* Score: Electric Ice Cyan */
+#runstats .rs-score small {
+  color: #9ff8ff;
+}
+#runstats .rs-score b {
+  color: #5ef2ff;
+  text-shadow:
+    0 0 14px rgba(94, 242, 255, 0.7),
+    0 2px 6px #000;
+}
+/* Kills: Devil May Cry Crimson */
+#runstats .rs-kills small {
+  color: #ff99a4;
+}
+#runstats .rs-kills b {
+  color: #ff3d52;
+  text-shadow:
+    0 0 14px rgba(255, 61, 82, 0.78),
+    0 2px 6px #000;
+}
+/* Flawless: Blazing Sovereign Gold */
+#runstats .rs-flaw {
+  opacity: 0.55;
+  transition:
+    opacity 0.2s ease,
+    transform 0.15s ease;
+}
+#runstats .rs-flaw small {
+  color: #ffe799;
+}
+#runstats .rs-flaw b {
+  color: #ffe066;
+  text-shadow: 0 2px 6px #000;
+}
+#runstats .rs-flaw.on {
+  opacity: 1;
+}
+#runstats .rs-flaw.on b {
+  color: #ffd43b;
+  text-shadow:
+    0 0 16px rgba(255, 200, 48, 0.9),
+    0 0 6px rgba(255, 110, 20, 0.6),
+    0 2px 6px #000;
+}
+#runstats .rs-flaw.pop {
+  animation: rs-pop 0.24s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes rs-pop {
+  0% {
+    transform: scale(1) skewX(0deg);
+  }
+  45% {
+    transform: scale(1.24) skewX(-6deg);
+  }
+  100% {
+    transform: scale(1) skewX(0deg);
+  }
+}
 #slots {
   position: absolute;
   right: 84px;
@@ -1858,164 +1866,10 @@ body.dying #hud > :not(#doom):not(#nums):not(#died) {
   }
 }
 
-/* the chest roll */
-#roll {
-  position: fixed;
-  inset: 0;
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  z-index: 40;
-  background: radial-gradient(ellipse at center, rgba(20, 14, 28, 0.55), rgba(5, 3, 8, 0.88));
-  pointer-events: auto;
-}
-#roll.on {
-  display: flex;
-}
-#roll .rwin {
-  position: relative;
-  width: min(92vw, 660px);
-  height: 170px;
-  overflow: hidden;
-  border: 3px solid #e8c873;
-  border-radius: 14px;
-  background: #141019;
-  box-shadow:
-    0 0 0 4px #2b2233,
-    0 0 40px rgba(255, 210, 90, 0.25),
-    inset 0 0 40px #000;
-}
-#reel {
-  display: flex;
-  height: 100%;
-  align-items: center;
-  will-change: transform;
-}
-.rc {
-  flex: 0 0 120px;
-  height: 136px;
-  margin: 0 6px;
-  border-radius: 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 30%, #1d1726), #120e18);
-  border: 2px solid var(--c);
-  color: var(--c);
-  font: 700 18px/1 var(--text);
-  text-shadow: 0 2px 4px #000;
-}
-.rc i {
-  width: 46px;
-  height: 46px;
-  transform: rotate(45deg);
-  border-radius: 8px;
-  background: var(--c);
-  box-shadow:
-    0 0 18px var(--c),
-    inset 0 0 10px rgba(0, 0, 0, 0.4);
-}
-.rc.t3 {
-  background: linear-gradient(160deg, #4a1d4a, #1a0f2a);
-  animation: rleg 1.2s linear infinite;
-}
-.rc.t3 i {
-  background: conic-gradient(#ff7ae0, #ffd24a, #7fe6cc, #8fd8ff, #ff7ae0);
-}
-@keyframes rleg {
-  50% {
-    box-shadow: 0 0 22px #ff7ae0;
-  }
-}
-#roll .needle {
-  position: absolute;
-  left: 50%;
-  top: -4px;
-  bottom: -4px;
-  width: 4px;
-  margin-left: -2px;
-  background: #fff3c4;
-  box-shadow: 0 0 12px #ffd24a;
-  border-radius: 2px;
-}
-#rsay {
-  font: 400 64px/1 var(--text);
-  margin: 26px 0 6px;
-  min-height: 64px;
-  text-shadow: 0 4px 14px #000;
-  letter-spacing: 2px;
-}
-#raura {
-  font: 700 22px/1 var(--text);
-  color: #a8f5e4;
-  min-height: 22px;
-  opacity: 0;
-  text-shadow: 0 0 10px #1f9f86;
-}
-#roll.hit #raura {
-  animation: rup 0.9s ease-out forwards;
-}
-#roll.hit #rsay {
-  animation: rpop 0.5s cubic-bezier(0.2, 1.8, 0.4, 1);
-}
-#roll.hit .rwin {
-  animation: rshake 0.35s;
-}
-#roll.h2 {
-  background: radial-gradient(ellipse at center, rgba(255, 200, 60, 0.35), rgba(5, 3, 8, 0.9));
-}
-#roll.h3 {
-  background: radial-gradient(ellipse at center, rgba(255, 122, 224, 0.45), rgba(40, 10, 40, 0.92));
-  animation: rflash 0.9s;
-}
-#roll.h3 #rsay {
-  background: linear-gradient(90deg, #ff7ae0, #ffd24a, #7fe6cc, #ff7ae0);
-  background-size: 200%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent !important;
-  animation:
-    rpop 0.5s cubic-bezier(0.2, 1.8, 0.4, 1),
-    rsheen 1s linear infinite;
-}
 @keyframes rpop {
   from {
     transform: scale(0.3);
     opacity: 0;
-  }
-}
-@keyframes rup {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes rshake {
-  25% {
-    transform: translateX(-8px);
-  }
-  50% {
-    transform: translateX(7px);
-  }
-  75% {
-    transform: translateX(-4px);
-  }
-}
-@keyframes rflash {
-  0% {
-    filter: brightness(3);
-  }
-}
-@keyframes rsheen {
-  to {
-    background-position: 200% 0;
   }
 }
 /* Aura: the icon, sparks flying to the counter, the counter bumping */
@@ -2203,7 +2057,7 @@ body.dying #hud > :not(#doom):not(#nums):not(#died) {
   color: #ddd;
 }
 
-/* Aura medallion: a ring that fills toward the next level, the count beside it, Momentum as a small gold tag */
+/* Aura medallion: the level, a bar that fills toward the next one, Momentum as a small gold tag */
 #aura {
   position: relative;
   display: flex;
@@ -2232,12 +2086,6 @@ body.dying #hud > :not(#doom):not(#nums):not(#died) {
   fill: #0f1f1e;
   stroke: #2b2233;
 }
-#aringv {
-  stroke: #5ff0d2;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.3s;
-  filter: drop-shadow(0 0 3px #3fd6b8);
-}
 #aico {
   position: absolute;
   inset: 0;
@@ -2254,7 +2102,7 @@ body.dying #hud > :not(#doom):not(#nums):not(#died) {
   line-height: 1;
 }
 #auran {
-  font: 800 30px/1 var(--text);
+  font: 800 24px/1 var(--text);
   color: #e9fff9;
   -webkit-text-stroke: 4px var(--ink);
   paint-order: stroke fill;
@@ -2275,18 +2123,45 @@ body.dying #hud > :not(#doom):not(#nums):not(#died) {
 #aura.bump .amed {
   animation: aglow 0.4s ease-out;
 }
-#aura.ready #aringv {
-  stroke: #ffd24a;
-  filter: drop-shadow(0 0 5px #ffb347);
+#aura.up .amed {
+  animation: aready 0.9s ease-in-out;
 }
-#aura.ready #anext {
+#aura.up #xpfill {
+  animation: xpup 1.2s ease-out;
+}
+@keyframes xpup {
+  from {
+    background: #ffd24a;
+  }
+}
+.xptop {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+#xppts {
+  font: 700 14px/1 var(--text);
   color: #ffe08a;
 }
-#aura.ready .amed {
-  animation: aready 1.1s ease-in-out infinite;
+#xpbar {
+  display: block;
+  width: 190px;
+  height: 9px;
+  margin-top: 4px;
+  overflow: hidden;
+  background: #0f1f1e;
+  border: 2px solid #2b2233;
+  border-radius: 5px;
 }
-#aura.ready #aico .aui {
-  filter: hue-rotate(-140deg) saturate(1.6) brightness(1.15) drop-shadow(0 0 6px #ffb347);
+#xpfill {
+  display: block;
+  height: 100%;
+  background: #5ff0d2;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+#aura.plain #xpbar {
+  display: none;
 }
 #amult {
   margin-left: 4px;
@@ -2441,16 +2316,6 @@ body.dying #hud > :not(#doom):not(#nums):not(#died) {
   box-shadow: 0 0 26px var(--c);
   z-index: 2;
   transition: transform 0.25s cubic-bezier(0.2, 1.8, 0.4, 1);
-}
-#rname {
-  font: 700 26px/1 var(--text);
-  color: #f3e6c6;
-  min-height: 26px;
-  margin-bottom: 6px;
-  text-shadow: 0 2px 8px #000;
-}
-#roll.hit #rname {
-  animation: rup 0.5s ease-out;
 }
 /* visitors: marker, favour list and the talk screen */
 #npcm {

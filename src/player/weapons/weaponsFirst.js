@@ -30,7 +30,9 @@ import {
   line,
   slam,
   missile,
+  onFloor,
 } from './weaponMoves.js';
+import { spawnGroundFissure, spawnPoisonCloud } from '../../animation/projectiles.js';
 
 // Timber: a crack runs away from the axe, erupting piece by piece, then stays open for a couple of seconds and slows whoever crosses it
 function fissure(len, n, life) {
@@ -42,6 +44,8 @@ function fissure(len, n, life) {
     cz = Math.cos(y),
     seen = new Set();
   let t = 0;
+  // the glowing crack lasts as long as its slow does
+  spawnGroundFissure(SC, onFloor(P.pos), V(sx, 0, cz), 7, (len + 1.5) / 7, 0xff9a3a, life);
   for (let i = 1; i <= 8; i++)
     later(i * 0.04, () => {
       const d = 1.2 + (i * len) / 8,
@@ -49,7 +53,6 @@ function fissure(len, n, life) {
         pz = z + cz * d;
       puff(8, px, 0.3, pz, 0xcdb58a, { spd: 4, up: 3.5, size: 0.9, power: 0.4 });
       puff(3, px, 0.5, pz, w.color, { spd: 2, up: 4, size: 0.5, life: 0.4 });
-      ringFx(px, pz, 1.1, w.color, 0.3);
       sfx.slam();
       mow(px, pz, 1.3);
       for (const e of near(px, pz, 1.2, false))
@@ -274,13 +277,9 @@ function lob(r, n, life, stag) {
   });
 }
 // Comeback Era: spins out, turns, and comes home to the player, cutting each foe once per leg; cv bends the outward path
-const RGEO = new THREE.TorusGeometry(0.42, 0.1, 6, 14, 2.1)
-    .rotateX(Math.PI / 2)
-    .translate(-0.173, 0, -0.301),
-  RMAT = new THREE.MeshBasicMaterial({ color: 0xe0a05a });
 function rang(yaw, n, dst, cv, so) {
   const w = W,
-    m = new THREE.Mesh(RGEO, RMAT),
+    m = thrown('comeback', 1),
     q = m.position;
   q.set(P.pos.x + Math.sin(yaw) * 0.8, 1.1, P.pos.z + Math.cos(yaw) * 0.8);
   SC.add(m);
@@ -335,16 +334,16 @@ const WEAPONS_FIRST = [
   {
     id: 'numbertwo',
     name: 'The Number Two',
-    kind: 'Dung launcher',
+    kind: 'Toilet cannon',
     floor: 1,
     ranged: 1,
     grades: { arc: 'B', dex: 'D' },
-    status: ['poison', 24],
+    status: ['disease', 24],
     color: 0x8a5a2c,
     cost: { light: 9, heavy: 26 },
     icons: ['bullet', 'flame'],
     moves: [
-      'Stinky Lob: Lobs a steaming pie that splats into a small stink puddle that slows and builds poison',
+      'Stinky Lob: The bowl fires a steaming pie; the puddle it leaves slows and builds rot',
       'Bombastic Side Eye: A huge splat and a big puddle; whoever stands in it staggers',
     ],
     light() {
@@ -401,6 +400,7 @@ const WEAPONS_FIRST = [
       if (rolled()) {
         firstHit();
         return sw(s, {
+          clip: 'dash',
           d: 0.6,
           at: 0.2,
           cn: 0.42,
@@ -428,6 +428,7 @@ const WEAPONS_FIRST = [
       const c = lite(3);
       if (c < 2)
         return sw(s, {
+          clip: c ? 'chop2' : 'chop1',
           d: 0.62,
           at: 0.3,
           cn: 0.44,
@@ -451,6 +452,7 @@ const WEAPONS_FIRST = [
           snd: sfx.swing,
         });
       return {
+        clip: 'windup',
         dur: 0.9 * s,
         at: [0.5 * s],
         cancel: 0.66 * s,
@@ -486,6 +488,7 @@ const WEAPONS_FIRST = [
       if (ender()) {
         endCombo();
         return {
+          clip: 'cleave',
           dur: 1.1 * s,
           at: [0.6 * s],
           cancel: 0.84 * s,
@@ -528,6 +531,7 @@ const WEAPONS_FIRST = [
         };
       }
       return {
+        clip: 'whirl',
         dur: 1.35 * s,
         at: [...Array(8)].map((_, i) => (0.18 + i * 0.14) * s),
         poise: 1,
@@ -601,15 +605,15 @@ const WEAPONS_FIRST = [
   {
     id: 'skillet',
     name: 'Bussin Skillet',
-    kind: 'Frying pan',
+    kind: 'Flaming pan',
     floor: 0,
     grades: { str: 'C', dex: 'C' },
-    status: null,
-    color: 0xe8e2d4,
+    status: ['burn', 11],
+    color: 0xff8a3a,
     cost: { light: 9, heavy: 22 },
     icons: ['slam', 'shield'],
     moves: [
-      'Bonk Appetit: Big BONK swings with strong knockback and a high clang',
+      'Bonk Appetit: Big BONK swings with a pan straight off the fire; strong knockback, builds burn',
       'Return to Sender: A swat that stuns and opens a short parry window',
     ],
     light() {
@@ -660,17 +664,17 @@ const WEAPONS_FIRST = [
   {
     id: 'comeback',
     name: 'Comeback Era',
-    kind: 'Boomerang',
+    kind: 'Thunderbolt',
     floor: 1,
     ranged: 1,
     grades: { dex: 'A' },
-    status: null,
-    color: 0xe0a05a,
+    status: ['shock', 15],
+    color: 0xffe34a,
     cost: { light: 7, heavy: 24 },
     icons: ['arrow', 'recall'],
     moves: [
-      'Comeback Arc: Throws a spinning boomerang that hits on the way out and on the way back',
-      'Villain Era: Three boomerangs at once, in a fan',
+      'Comeback Arc: Throws a spinning thunderbolt that hits on the way out and on the way back, building shock',
+      'Villain Era: Three thunderbolts at once, in a fan',
     ],
     light() {
       const s = spd();
@@ -725,6 +729,7 @@ const WEAPONS_FIRST = [
       if (rolled()) {
         firstHit();
         return sw(s, {
+          clip: 'dash',
           d: 0.38,
           at: 0.1,
           cn: 0.26,
@@ -748,6 +753,7 @@ const WEAPONS_FIRST = [
       const c = lite(4);
       if (c < 2)
         return sw(s, {
+          clip: c ? 'poke2' : 'poke1',
           d: 0.3,
           at: 0.11,
           cn: 0.2,
@@ -764,6 +770,7 @@ const WEAPONS_FIRST = [
         });
       if (c === 2)
         return sw(s, {
+          clip: 'sweep',
           d: 0.42,
           at: 0.16,
           cn: 0.28,
@@ -784,6 +791,7 @@ const WEAPONS_FIRST = [
           snd: sfx.swing,
         });
       return sw(s, {
+        clip: 'impale',
         d: 0.52,
         at: 0.22,
         cn: 0.36,
@@ -814,6 +822,7 @@ const WEAPONS_FIRST = [
       if (ender()) {
         endCombo();
         return {
+          clip: 'plunge',
           dur: 0.95 * s,
           at: [0.12 * s, 0.66 * s],
           thru: 1,
@@ -836,13 +845,15 @@ const WEAPONS_FIRST = [
               sfx.slam();
               sfx.boom(1);
               hitstop(0.06);
-              slam({ x: P.pos.x, z: P.pos.z }, 2.9, 20, { stun: 0.6, hs: 0.08, sh: 0.2, kb: 7 });
+              const o = { stun: 0.6, hs: 0.08, sh: 0.2, kb: 7, wave: 0xcdb58a };
+              slam({ x: P.pos.x, z: P.pos.z }, 2.9, 20, o);
               line(4.6, 1.3, 10, { heavy: 1, kb: 6, sk: 1.5 });
             }
           },
         };
       }
       return {
+        clip: 'vault',
         dur: 0.72 * s,
         at: [0.08 * s, 0.5 * s],
         thru: 1,
@@ -873,13 +884,13 @@ const WEAPONS_FIRST = [
     kind: 'Sword and buckler',
     floor: 0,
     grades: { str: 'D', dex: 'D' },
-    status: null,
-    color: 0xc8d0da,
+    status: ['poison', 13],
+    color: 0xb6e04a,
     cost: { light: 7, heavy: 20 },
     icons: ['slash', 'shield'],
     moves: [
-      'Slay Slashes: Three quick sword cuts',
-      'Back Off Bash: A shield bash that opens a parry window',
+      'Slay Slashes: Three quick cuts with a fang still wet with venom',
+      'Back Off Bash: The toad on the shield headbutts them; opens a parry window',
     ],
     light() {
       const c = step(3),
@@ -932,7 +943,7 @@ const WEAPONS_FIRST = [
     cost: { light: 11, heavy: 26 },
     icons: ['slam', 'slash'],
     moves: [
-      'Cook Chops: Slow chops, every third one bites deep',
+      'Cook Chops: Slow butcher chops; every third one bites deep and builds a lot of bleed',
       "You're Cooked: An overhead chop that splits the ground",
     ],
     light() {
@@ -967,7 +978,10 @@ const WEAPONS_FIRST = [
         k: 18,
         mv: 0.15,
         fn() {
-          slam(ahead(2.1), 2.5, 44, { sk: 1.8, stun: 0.4 });
+          // the ground splits from his feet to the far side of the slam
+          const fwd = V(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+          spawnGroundFissure(SC, onFloor(P.pos), fwd, 4, 1.15, 0xb8503c, 0.7);
+          slam(ahead(2.1), 2.5, 44, { sk: 1.8, stun: 0.4, ring: 0 });
         },
       };
     },
@@ -975,12 +989,12 @@ const WEAPONS_FIRST = [
   {
     id: 'slingstaff',
     name: 'Yeet Stick',
-    kind: 'Sling staff',
+    kind: 'Giant slingshot',
     floor: 0,
     ranged: 1,
     grades: { dex: 'C', str: 'D' },
     status: null,
-    color: 0xb7a68a,
+    color: 0xc8d08a,
     cost: { light: 8, heavy: 22 },
     icons: ['bullet', 'arrow'],
     moves: ['Yeet: Lobs a stone that stuns for a moment', 'Triple Yeet: Three stones in a spread'],
@@ -1066,15 +1080,15 @@ const WEAPONS_FIRST = [
   {
     id: 'tonfa',
     name: 'NPC Beaters',
-    kind: 'Twin tonfa',
+    kind: 'Shock batons',
     floor: 1,
     grades: { dex: 'A', str: 'D' },
-    status: null,
-    color: 0xe8a05a,
+    status: ['shock', 9],
+    color: 0xffe34a,
     cost: { light: 6, heavy: 22 },
     icons: ['fist', 'slide'],
     moves: [
-      'NPC Combo: Four very fast strikes that build stagger',
+      'NPC Combo: Four very fast strikes that build stagger and shock',
       'Side Quest Spin: A spinning flurry all around you',
     ],
     light() {
@@ -1129,32 +1143,113 @@ const WEAPONS_FIRST = [
     moves: [
       'No Cap Shot: A quick arrow',
       'Caught in 4K: A drawn arrow that pierces everything in its path',
+      'Say Less: Third shot turns the bow flat and looses three at once',
+      'It Is What It Rains: Light, light, then heavy: three volleys into the sky that come down on the crowd',
+      'Drive-By: Shoot right after a roll from a low slide',
     ],
     light() {
-      const s = spd();
+      const s = spd(),
+        arrow = (yaw, n, o = {}) =>
+          missile(yaw, {
+            v: 36,
+            life: 0.6,
+            n,
+            size: 0.14,
+            mesh: thrown('arrow', 0.95),
+            so: { kb: 3 },
+            ...o,
+          });
+      if (rolled()) {
+        firstHit();
+        return {
+          clip: 'slide',
+          dur: 0.42 * s,
+          at: [0.1 * s],
+          cancel: 0.28 * s,
+          bufT: 0.36,
+          arm: (t) => [0, t < 0.1 ? -0.2 : 0.03],
+          k: 36,
+          mv: 0.1,
+          crouch: 0.72,
+          lunge: (t) => (t < 0.22 * s ? 12 : 0),
+          fn() {
+            sfx.dash();
+            sfx.shot();
+            puff(6, P.pos.x, 0.2, P.pos.z, 0xcdb58a, { spd: 3, size: 0.6 });
+            arrow(P.yaw, 20, { pierce: 1, v: 40, so: { kb: 6, stun: 0.25, hs: 0.03 } });
+          },
+        };
+      }
+      const c = lite(3);
+      if (c < 2)
+        return {
+          clip: 'shot',
+          dur: 0.34 * s,
+          at: [0.1 * s],
+          cancel: 0.26 * s,
+          bufT: 0.36,
+          arm: (t) => [0, t < 0.1 ? -0.2 : 0.03],
+          k: 34,
+          mv: 0.7,
+          fn() {
+            sfx.shot();
+            arrow(P.yaw, 13);
+          },
+        };
       return {
-        dur: 0.34 * s,
-        at: [0.1 * s],
-        cancel: 0.26 * s,
-        arm: (t) => [0, t < 0.1 ? -0.2 : 0.03],
+        clip: 'fan',
+        dur: 0.44 * s,
+        at: [0.16 * s],
+        cancel: 0.32 * s,
+        bufT: 0.36,
+        arm: (t) => [0, t < 0.16 ? -0.3 : 0.03],
         k: 34,
-        mv: 0.7,
+        mv: 0.4,
         fn() {
           sfx.shot();
-          missile(P.yaw, {
-            v: 34,
-            life: 0.6,
-            n: 13,
-            size: 0.14,
-            mesh: thrown('kunai', 0.9),
-            so: { kb: 3 },
-          });
+          sfx.shot();
+          for (const d of [-0.2, 0, 0.2]) arrow(P.yaw + d, 11, { so: { kb: 5 } });
         },
       };
     },
     heavy() {
       const s = spd();
+      if (ender()) {
+        endCombo();
+        return {
+          clip: 'rain',
+          dur: 0.96 * s,
+          at: [0.24, 0.38, 0.52].map((t) => t * s),
+          bufT: 0.36,
+          arm: () => [0, -1.6],
+          k: 30,
+          mv: 0.15,
+          lean: -0.3,
+          fn(i) {
+            sfx.shot();
+            // up it goes; it lands on the crowd where he aims, a moment later
+            const d = clamp(dist(aim, P.pos), 3, 11),
+              c = { x: P.pos.x + Math.sin(P.yaw) * d, z: P.pos.z + Math.cos(P.yaw) * d };
+            puff(5, P.pos.x, 2, P.pos.z, W.color, { spd: 2, up: 9, size: 0.4, life: 0.3 });
+            if (!i) ringFx(c.x, c.z, 3.4, W.color, 0.9);
+            for (let j = 0; j < 4; j++)
+              later(0.42 + j * 0.05, () => {
+                const a = rnd(TAU),
+                  r = Math.sqrt(Math.random()) * 2.8,
+                  x = c.x + Math.sin(a) * r,
+                  z = c.z + Math.cos(a) * r;
+                for (let h = 0; h < 4; h++)
+                  puff(1, x, 0.3 + h * 0.8, z, W.color, { size: 0.4, life: 0.18, spd: 0.2 });
+                puff(3, x, 0.2, z, 0xcdb58a, { spd: 3, up: 2, size: 0.6 });
+                sfx.hit();
+                for (const e of near(x, z, 1.5))
+                  strike(e, 9, yawTo({ x, z }, e.pos), { kb: 2, stun: 0.15, silent: 1 });
+              });
+          },
+        };
+      }
       return {
+        clip: 'draw',
         dur: 0.78 * s,
         at: [0.46 * s],
         arm: (t) => [0, t < 0.44 ? -0.5 : 0.05],
@@ -1180,7 +1275,7 @@ const WEAPONS_FIRST = [
             n: 40,
             r: 0.5,
             size: 0.2,
-            mesh: thrown('kunai', 1.5),
+            mesh: thrown('arrow', 1.5),
             pierce: 1,
             so: { heavy: 1, big: 1, kb: 8, sk: 1.5 },
           });
@@ -1199,7 +1294,7 @@ const WEAPONS_FIRST = [
     cost: { light: 12, heavy: 28 },
     icons: ['flame', 'slam'],
     moves: [
-      'Red Flags: Wide swinging arcs',
+      'Red Flags: Wide arcs with a cage of burning venom',
       'Toxic Trait Cloud: A spin that leaves a poison cloud behind',
     ],
     light() {
@@ -1237,22 +1332,20 @@ const WEAPONS_FIRST = [
             c = V(P.pos.x, 0, P.pos.z);
           let t = 0,
             tick = 0;
+          spawnPoisonCloud(SC, onFloor(c), 2.8, 3);
           L.haz.push({
             end() {},
             u(dt) {
               t += dt;
               tick -= dt;
-              for (let i = 0; i < 3; i++) {
+              if (Math.random() < 0.5) {
                 const a = rnd(TAU),
                   r = rnd(2.6);
-                puff(
-                  1,
-                  c.x + Math.sin(a) * r,
-                  rnd(0.2, 1.2),
-                  c.z + Math.cos(a) * r,
-                  i ? 0x7fb03a : w.color,
-                  { size: 0.8, life: 0.5, spd: 0.6 },
-                );
+                puff(1, c.x + Math.sin(a) * r, 0.3, c.z + Math.cos(a) * r, w.color, {
+                  size: 0.6,
+                  life: 0.5,
+                  spd: 0.6,
+                });
               }
               if (tick <= 0) {
                 tick = 0.4;

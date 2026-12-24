@@ -1,0 +1,26 @@
+/* The ?stage open map test: timer, goal and the end screen (src/stage/stageRun.js) */
+body.stage :is(#clock, #wave, #runstats) {
+  display: none;
+}
+#stagehud {
+  position: absolute;
+  top: 210px; /* under the map */
+  right: 20px;
+  text-align: right;
+  color: #fff1cf;
+  text-shadow: 0 2px 4px #000c;
+  pointer-events: none;
+}
+#stagehud p {
+  margin: 2px 0;
+  font-size: 16px;
+}
+#sttime {
+  font-size: 30px;
+  line-height: 1.1;
+}
+#stageend {
+  align-items: center;
+  justify-content: center;
+  background: #0a070ccc;
+}

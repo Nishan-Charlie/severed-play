@@ -1,0 +1,1 @@
+{"tile": 16, "layers": ["plain", "stone", "brick", "wood", "planks", "metal", "cloth", "leather", "bone", "skin", "dirt", "grass", "leaves", "mud", "snow", "gravel", "ripple", "cobble"], "water": {"tile": 64, "layers": ["clear", "murk"]}}

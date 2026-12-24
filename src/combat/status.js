@@ -1,13 +1,13 @@
 /* Status effects. Hits fill a hidden meter; at 100 the effect triggers and the target resists a little more next time.
-   Enemies and the player share seven ailments: bleed, frost, poison, burn, disease (Rot), curse and slow. */
-import { rnd, TAU } from '../core/core.js';
-import { puff, sparks, ringFx, sfx } from '../effects/fx.js';
+   Enemies and the player share eight ailments: bleed, frost, poison, burn, disease (Rot), shock, curse and slow. */
+import { rnd, TAU, dist, yawTo } from '../core/core.js';
+import { puff, sparks, cutFx, ringFx, sfx } from '../effects/fx.js';
 import { G, P, L, has, stat } from '../core/state.js';
 import { num } from '../ui/ui.js';
-import { damage, heal, burst, near } from './combat.js';
+import { damage, heal, burst, near, auto } from './combat.js';
 import { stun, weak } from '../enemies/enemies.js';
 import { ICON } from '../icons/ailicons.js';
-import { areaName } from '../world/world.js';
+import { groundAilments, inside } from '../world/groundLayout.js';
 const IC = (k) => `<svg viewBox="0 0 512 512" fill="currentColor">${ICON[k]}</svg>`;
 export const STATUS = {
   bleed: {
@@ -46,6 +46,12 @@ export const STATUS = {
     css: '#d2b865',
     text: 'Slow damage over a long time, and healing is halved',
   },
+  shock: {
+    name: 'Shocked',
+    color: 0xffe34a,
+    css: '#ffe866',
+    text: 'A jolt that stuns, then jumps to three more nearby',
+  },
   slow: {
     name: 'Slowed',
     color: 0x7fb7a8,
@@ -59,8 +65,9 @@ const STAT = {
   burn: 'vig',
   poison: 'end',
   disease: 'end',
-  frost: 'int',
-  slow: 'int',
+  shock: 'end',
+  frost: 'arc',
+  slow: 'arc',
   curse: 'arc',
 };
 export const AIL = {};
@@ -114,6 +121,24 @@ export function build(e, k, n) {
   e.bu[k] = 0;
   e.rs[k] = r * 1.3;
   trigger(e, k);
+}
+/** a crooked bolt of lightning from one point to another */
+export function bolt(a, b, y = 1.2, color = STATUS.shock.color) {
+  const d = dist(a, b),
+    n = Math.max(2, Math.min(6, Math.round(d / 1.1))),
+    yaw = yawTo(a, b);
+  let x = a.x,
+    z = a.z;
+  for (let i = 1; i <= n; i++) {
+    const o = i < n ? rnd(-0.45, 0.45) : 0,
+      nx = a.x + ((b.x - a.x) * i) / n + Math.cos(yaw) * o,
+      nz = a.z + ((b.z - a.z) * i) / n - Math.sin(yaw) * o,
+      from = { x, z },
+      to = { x: nx, z: nz };
+    cutFx((x + nx) / 2, y, (z + nz) / 2, dist(from, to) * 1.25, color, yawTo(from, to), 0, 0.22);
+    x = nx;
+    z = nz;
+  }
 }
 function trigger(e, k) {
   const { x, z } = e.pos,
@@ -170,6 +195,29 @@ function trigger(e, k) {
     puff(22, x, h, z, s.color, { spd: 2, up: 3, size: 0.9, power: 0.5 });
     e.rot = 12;
     e.rotN = 3 + Math.min(14, e.max * (e.boss ? 0.002 : 0.02));
+  }
+  if (k === 'shock') {
+    sparks(30, x, h, z, s.color, { spd: 13 });
+    puff(10, x, h, z, 0xfffbe0, { spd: 3, up: 3, size: 0.8, life: 0.25 });
+    ringFx(x, z, 2, s.color, 0.3);
+    sfx.pew?.();
+    if (!e.boss) stun(e, 0.6);
+    // it jumps on; those it reaches are hurt but do not pass it further
+    const next = near(x, z, 6.5, false)
+      .filter((o) => o !== e && !o.dead)
+      .sort((a, b) => dist(a.pos, e.pos) - dist(b.pos, e.pos))
+      .slice(0, 3);
+    for (const o of next) {
+      bolt(e.pos, o.pos);
+      sparks(10, o.pos.x, 1.2 * o.f.s, o.pos.z, s.color, { spd: 9 });
+      if (!o.boss) stun(o, 0.3);
+      damage(o, 18, { raw: 1, color: s.css });
+    }
+    damage(e, 28 + (e.boss ? e.max * 0.02 : Math.min(60, e.max * 0.08)), {
+      raw: 1,
+      color: s.css,
+      big: 1,
+    });
   }
   if (k === 'slow') {
     puff(18, x, 0.5, z, s.color, { spd: 2, up: 1, size: 1, power: 0.5 });
@@ -241,7 +289,10 @@ export function tickStatus(e, dt) {
 // a cursed enemy bursts when it dies
 export function cursedDeath(e) {
   if (e.hex > 0)
-    L.timers.push({ t: 0.12, f: () => burst(e.pos.x, e.pos.z, 3, 40, STATUS.curse.color) });
+    L.timers.push({
+      t: 0.12,
+      f: () => auto(() => burst(e.pos.x, e.pos.z, 3, 40, STATUS.curse.color)),
+    });
 }
 /* the player can suffer them too */
 export function afflict(k, n) {
@@ -255,55 +306,46 @@ export function afflict(k, n) {
   const s = STATUS[k];
   num(P.pos.x, 3, P.pos.z, s.name, s.css, 30);
   puff(24, P.pos.x, 1.1, P.pos.z, s.color, { spd: 3, up: 3, size: 0.8, power: 0.6 });
-  P.ail[k] = { bleed: 0, frost: 4, poison: 6, curse: 8, burn: 5, disease: 14, slow: 5 }[k];
+  P.ail[k] = { bleed: 0, frost: 4, poison: 6, curse: 8, burn: 5, disease: 14, shock: 0.7, slow: 5 }[
+    k
+  ];
   if (k === 'bleed') {
     P.hp = Math.max(1, P.hp - Math.round(P.max * 0.18));
     G.hurtFx = 1;
     sfx.hurt();
   }
   if (k === 'frost') P.sta = 0;
+  if (k === 'shock') {
+    P.hp = Math.max(1, P.hp - Math.round(P.max * 0.08));
+    P.sta *= 0.4;
+    G.hurtFx = 1;
+    sfx.hurt();
+  }
 }
-/* patches on the ground that build an ailment while you stand in them: embers, bog water, snow drifts. They show as rising motes */
-const HZ = {
-  'Ember Fields': { k: 'burn', p: 0.2, n: 34, c: 'burn' },
-  'Burnt Chapel': { k: 'burn', p: 0.1, n: 30, c: 'burn' },
-  'Mire of Lanterns': { k: 'disease', p: 0.2, n: 26, c: 'disease', k2: 'slow', n2: 50, c2: 'slow' },
-  'Frost Hollow': { k: 'frost', p: 0.24, n: 14, c: 'frost' },
-};
-const hz = (i, j, s) => {
-  let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(s, 1274126177);
-  h = Math.imul(h ^ (h >>> 13), 1103515245);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
+/* patches on the ground that build an ailment while you stand in them (laid per chamber by world/groundLayout.js);
+   src/surface/ draws the same patches as water, mud and snow */
 function hazards(dt) {
-  const H = HZ[areaName()];
-  if (!H || G.mode !== 'play' || P.st === 'dead') return;
-  const C = 10,
-    ci = Math.floor(P.pos.x / C),
-    cj = Math.floor(P.pos.z / C),
-    s = (G.round || 0) * 7 + 3;
-  for (let i = ci - 1; i <= ci + 1; i++)
-    for (let j = cj - 1; j <= cj + 1; j++) {
-      if (hz(i, j, s) >= H.p) continue;
-      const x = (i + 0.2 + hz(i, j, s + 1) * 0.6) * C,
-        z = (j + 0.2 + hz(i, j, s + 2) * 0.6) * C,
-        r = 1.3 + hz(i, j, s + 3) * 0.9,
-        two = H.k2 && hz(i, j, s + 4) < 0.5,
-        k = two ? H.k2 : H.k,
-        col = STATUS[two ? H.c2 : H.c].color;
-      if (Math.random() < dt * 7) {
-        const a = rnd(TAU),
-          d = Math.sqrt(Math.random()) * r;
-        puff(1, x + Math.sin(a) * d, 0.15, z + Math.cos(a) * d, col, {
-          up: k === 'frost' ? 0.8 : 2,
-          size: 0.5,
-          life: 0.7,
-          power: 0.5,
-        });
-      }
-      if (Math.hypot(P.pos.x - x, P.pos.z - z) < r && P.inv <= 0)
-        afflict(k, (two ? H.n2 : H.n) * dt);
+  if (G.mode !== 'play' || P.st === 'dead') return;
+  for (const q of groundAilments()) {
+    const dx = P.pos.x - q.x,
+      dz = P.pos.z - q.z;
+    if (dx * dx + dz * dz > 400) continue;
+    if (Math.random() < dt * 7) {
+      const a = rnd(TAU),
+        d = Math.sqrt(Math.random()) * 0.85,
+        c = Math.cos(q.ro),
+        s = Math.sin(q.ro),
+        u = Math.sin(a) * d * q.rx,
+        w = Math.cos(a) * d * q.rz;
+      puff(1, q.x + u * c - w * s, 0.15, q.z + u * s + w * c, STATUS[q.ail].color, {
+        up: q.ail === 'frost' ? 0.8 : 2,
+        size: 0.5,
+        life: 0.7,
+        power: 0.5,
+      });
     }
+    if (P.inv <= 0 && inside(q, P.pos.x, P.pos.z)) afflict(q.ail, q.rate * dt);
+  }
 }
 export function tickPlayer(dt) {
   hazards(dt);

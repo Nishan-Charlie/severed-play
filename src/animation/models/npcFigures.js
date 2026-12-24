@@ -1,15 +1,19 @@
 // Talking NPCs (hub and dialogue): static welded figures, toon + ink outline, feet at y=0, facing +z.
 import { THREE, toon, ink, mesh, weld, RB, rim } from '../../core/core.js';
+import { skin } from '../../surface/skin.js';
 import { s, c, l, k, t, H } from './kit.js';
 
 // ---- Talking NPCs (hub / dialogue). Static welded figures: toon + ink outline, feet at y=0, facing +z. Not added to the scene.
 const NP = (parts, alpha) => {
   const g = new THREE.Group(),
-    m = rim(
-      toon(0xffffff, {
-        vertexColors: true,
-        ...(alpha ? { transparent: true, opacity: alpha, depthWrite: false } : {}),
-      }),
+    m = skin(
+      rim(
+        toon(0xffffff, {
+          vertexColors: true,
+          ...(alpha ? { transparent: true, opacity: alpha, depthWrite: false } : {}),
+        }),
+      ),
+      'figure',
     ),
     o = mesh(weld(parts), m, 0, 0, 0, g);
   o.add(new THREE.Mesh(o.geometry, ink));

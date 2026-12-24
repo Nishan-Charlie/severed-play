@@ -2,14 +2,14 @@
    The talk screen is Hades style: a large portrait on the left, a dialogue box along the bottom, a typewriter, numbered choices.
    Each visitor remembers you across runs (progress.js: save.npc[id]). Favours are buffs that last through the next wave: G.buff multipliers read by combat.js, player.js and enemies.js.
    Add a visitor: an entry in NPCS (name, title, first, again, mem, bye, leave, events) plus a portrait and a model. */
-import { THREE, scene, V, rnd, pickOne, dist, yawTo, cam, $, toon, inked } from '../core/core.js';
-import { G, P, keys, mouse, gainAura } from '../core/state.js';
+import { THREE, scene, V, pickOne, dist, yawTo, cam, $, toon, inked } from '../core/core.js';
+import { G, P, mouse, gainAura } from '../core/state.js';
 import { screen, toast, num } from '../ui/ui.js';
 import { puff, ringFx, sfx } from '../effects/fx.js';
 import { heal } from '../combat/combat.js';
 import { paths } from '../run/paths.js';
 import { spotNear } from '../world/world.js';
-import { label, pad } from '../ui/gamepad.js';
+import { label } from '../ui/gamepad.js';
 import { roll } from '../run/gamble.js';
 import { makeWeapon } from '../player/weapons.js';
 import { weaponDrop } from '../run/loot.js';
@@ -37,7 +37,7 @@ const mul = (k, v, t) => {
 const pop = (t, c = '#8ff0dc', s = 24) => num(P.pos.x, 2.9, P.pos.z, t, c, s),
   give = (n) => {
     const a = gainAura(n);
-    pop(`+${a} Aura`);
+    pop(`+${a} XP`);
     return a;
   };
 const rec = (id) => PR.save.npc?.[id] || { n: 0, used: [] },
@@ -80,7 +80,7 @@ const PRICE = {
   vendy: () => Math.round((45 + G.round * 4) * (P.mdeal || 1)),
 };
 const HOT = [
-  ['"Aura is just attention with better PR."', 'aura', 1.3, 'Hot take: 30% more Aura from kills'],
+  ['"XP is just attention with better PR."', 'aura', 1.3, 'Hot take: 30% more XP from kills'],
   ['"Swords are just long forks."', 'dmg', 1.15, 'Hot take: 15% more damage'],
   ['"Running is just walking with confidence."', 'move', 1.12, 'Hot take: 12% faster'],
 ];
@@ -189,7 +189,7 @@ export const NPCS = {
             },
           },
           {
-            t: 'Ask a question (a lore fragment and Aura)',
+            t: 'Ask a question (a lore fragment and XP)',
             f: () => {
               const q = rec('warden').q || 0;
               mem('warden', (s) => {
@@ -219,7 +219,7 @@ export const NPCS = {
       'Prices are up. Not inflation. I looked at you and felt something.',
       "Don't touch the merchandise. It's mostly cursed. Some of it is just sticky.",
       "I'm not saying the chests are rigged. I'm saying I haven't seen the code.",
-      "Cash, card, or Aura? Trick question. Aura only. I don't know what a card is.",
+      "Cash, card, or XP? Trick question. XP only. I don't know what a card is.",
       "Buy something. My landlord is a void and it's hungry.",
       "Fresh stock! By 'fresh' I mean 'it was behind a different merchant.'",
       'No loitering. Loitering costs extra. So does standing. And ambience.',
@@ -244,12 +244,12 @@ export const NPCS = {
       {
         id: 'shop',
         q: (c) =>
-          `So! Business. A sealed chest roll, mystery inside, ${Math.round(PRICE.merchant() * (c.m || 1))} Aura. Or haggle. I love haggling. I always win.`,
+          `So! Business. A sealed chest roll, mystery inside, ${Math.round(PRICE.merchant() * (c.m || 1))} XP. Or haggle. I love haggling. I always win.`,
         opts: (c) => {
           const p = Math.round(PRICE.merchant() * (c.m || 1));
           return [
             {
-              t: `Buy a chest roll (${p} Aura)`,
+              t: `Buy a chest roll (${p} XP)`,
               dis: !can(p),
               f: () => {
                 pay(p);
@@ -315,7 +315,7 @@ export const NPCS = {
           const r = 150 + G.round * 12;
           return [
             {
-              t: `Accept: kill 15 enemies next wave without rolling (${r} Aura)`,
+              t: `Accept: kill 15 enemies next wave without rolling (${r} XP)`,
               f: () => {
                 G.quest = { need: 15, on: 0, rolled: 0, k0: 0, rew: r };
                 return "Wonderful! Rolling is just cowardice with extra steps. I'll be here, rooting for you from a fixed position.";
@@ -333,7 +333,7 @@ export const NPCS = {
         q: () => 'Wanna just stand next to me? No quest. No reward. Only vibes. Mild ones.',
         opts: () => [
           {
-            t: 'Stand with Gary (heal 15%, 15 Aura)',
+            t: 'Stand with Gary (heal 15%, 15 XP)',
             f: () => {
               heal(P.max * 0.15, 1);
               give(15);
@@ -349,7 +349,7 @@ export const NPCS = {
     title: 'Haunted vending machine. Still in warranty.',
     first: [
       'BOOT SEQUENCE COMPLETE. HELLO, CUSTOMER. I AM VENDY. I HAVE WATCHED YOU WALK PAST ME FOR SEVENTEEN MINUTES.',
-      'INSERT AURA. NOT ACCEPTING: FEELINGS.',
+      'INSERT XP. NOT ACCEPTING: FEELINGS.',
       'WARNING: ITEMS MAY CONTAIN TRACES OF DESTINY. ALSO ONE (1) GHOST. THE GHOST IS ME.',
       'I WAS A NORMAL MACHINE ONCE. THEN SOMEONE LEFT A COIN IN ME AND I SAW GOD. GOD WAS A BUTTON. IT WAS STUCK.',
       'PRESS ANY KEY TO CONTINUE. THERE IS NO CONTINUE. THERE ARE ONLY SNACKS.',
@@ -375,12 +375,12 @@ export const NPCS = {
       {
         id: 'buy',
         q: () =>
-          `SELECT AN ITEM. ALL ITEMS ARE 'MYSTERY.' PRICE: ${PRICE.vendy()} AURA. PRICE IS NOT NEGOTIABLE. I ASKED THE MANAGER. THE MANAGER IS ME.`,
+          `SELECT AN ITEM. ALL ITEMS ARE 'MYSTERY.' PRICE: ${PRICE.vendy()} XP. PRICE IS NOT NEGOTIABLE. I ASKED THE MANAGER. THE MANAGER IS ME.`,
         opts: () => {
           const p = PRICE.vendy();
           return [
             {
-              t: `INSERT ${p} AURA`,
+              t: `INSERT ${p} XP`,
               dis: !can(p),
               f: () => {
                 pay(p);
@@ -408,7 +408,7 @@ export const NPCS = {
                   return 'DISPENSING: A CURSE. ENEMIES NOW 10% FASTER. NO REFUNDS.';
                 }
                 gainAura(Math.round(p / 2));
-                pop(`+${Math.round(p / 2)} Aura refunded`);
+                pop(`+${Math.round(p / 2)} XP refunded`);
                 return 'OUT OF STOCK. HA. REFUNDING HALF. THE OTHER HALF IS A FEE FOR MY LAUGHTER.';
               },
             },
@@ -421,10 +421,10 @@ export const NPCS = {
           'REFUND DESK IS NOW OPEN. REFUND DESK HAS NEVER BEEN CLOSED. REFUND DESK HAS NEVER REFUNDED.',
         opts: () => [
           {
-            t: 'Submit form 27B (15 Aura)',
+            t: 'Submit form 27B (15 XP)',
             f: () => {
               give(15);
-              return 'FORM RECEIVED. FORM DENIED. HERE IS A COUPON FOR 15 AURA, VALID NOWHERE, REDEEMED INSTANTLY.';
+              return 'FORM RECEIVED. FORM DENIED. HERE IS A COUPON FOR 15 XP, VALID NOWHERE, REDEEMED INSTANTLY.';
             },
           },
           {
@@ -564,7 +564,7 @@ export const NPCS = {
               return "Fast shoes. Slow ethics. That's the ZapZap promise.";
             }),
             {
-              t: 'Decline the sponsor (15 Aura)',
+              t: 'Decline the sponsor (15 XP)',
               f: () => {
                 mem('brayden', (s) => {
                   s.fol = Math.max(0, (s.fol ?? 1204) - 1);
@@ -627,10 +627,10 @@ Object.assign(NPCS, {
           },
         },
         {
-          t: 'Skip the cutscene (+40 Aura)',
+          t: 'Skip the cutscene (+40 XP)',
           f: () => {
             give(40);
-            return 'Cutscene skipped. Aura gained. Feelings postponed.';
+            return 'Cutscene skipped. XP gained. Feelings postponed.';
           },
         },
       ],
@@ -666,9 +666,9 @@ Object.assign(NPCS, {
       q: () => 'Patch day! I can apply one mod, no refunds, minimal documentation.',
       opts: () => [
         {
-          t: 'Patch: +15% Aura from kills next wave',
+          t: 'Patch: +15% XP from kills next wave',
           f: () => {
-            mul('aura', 1.15, 'Dex: 15% more Aura');
+            mul('aura', 1.15, 'Dex: 15% more XP');
             pop('Patched', '#4fe0b0', 22);
             return 'Applied. Restart not required. Probably.';
           },
@@ -820,7 +820,7 @@ export function waveEnd() {
     G.quest = null;
     if (ok) {
       const a = gainAura(q.rew);
-      pop(`Quest done: +${a} Aura`, '#8ff0dc', 26);
+      pop(`Quest done: +${a} XP`, '#8ff0dc', 26);
       toast('Quest complete', "Gary's eternal respect is yours");
       sfx.pick();
     } else toast('Quest failed', 'Gary is disappointed. A very small amount.');
